@@ -40,6 +40,7 @@ tr.stkd td{background:#fdf6ec}
 td input.stkq{border:1px solid var(--line);background:#fff}
 .note{background:#fff8e1;border:1px solid #f0d98a;border-radius:8px;padding:8px 12px;margin:8px 0;font-size:13px}
 tfoot td{background:#e8f0fa;font-weight:700;padding:6px 8px;position:sticky;bottom:0}
+tr.sysrow td{background:#f1f6fc}
 .sub{color:#567;font-size:12px}
 
 /* print / PDF export */
@@ -113,6 +114,7 @@ tfoot td{background:#e8f0fa;font-weight:700;padding:6px 8px;position:sticky;bott
 // Calculation engine: mirrors the Excel formulas exactly.
 function K(s){return String(s==null?'':s).toLowerCase();} // Excel lookups are case-insensitive, NOT trimmed
 function N(x){x=parseFloat(x);return isNaN(x)?0:x;}
+function fixMonthly(r){return r.freq==='سنوي'?N(r.amount)/12:N(r.amount);}
 function calc(S){
   const inv=new Map();S.inventory.forEach(i=>{const k=K(i.name);if(!inv.has(k))inv.set(k,i);});
   const menu=new Map();S.menu.forEach(m=>{const k=K(m.name);if(!menu.has(k))menu.set(k,m);});
@@ -152,6 +154,13 @@ function calc(S){
   inventory.forEach(r=>tot.invValue+=r.value);
   // Payroll: net due = salary + food/accommodation allowance - deduction
   const payroll=S.payroll.map(r=>{const net=N(r.salary)+N(r.allow)-N(r.ded);tot.paySal+=N(r.salary);tot.payAllow+=N(r.allow);tot.payDed+=N(r.ded);tot.payNet+=net;return {net};});
+  // Fixed costs: monthly equivalents of each line + the payroll page total
+  const fixedLines=S.fixed.reduce((a,r)=>a+fixMonthly(r),0);
+  tot.fixedLines=fixedLines;
+  tot.fixedMonthly=fixedLines+tot.payNet;
+  tot.fixedYearly=tot.fixedMonthly*12;
+  tot.netProfit=tot.profit-tot.fixedMonthly;
+  tot.breakEven=(tot.sales>0&&tot.profit>0)?tot.fixedMonthly/(tot.profit/tot.sales):null;
   // Suppliers: opening balance + goods received - paid, running balance in entry order
   const supNames=[...new Set(S.supOpen.map(o=>o.name).concat(S.supRows.map(r=>r.supplier)).filter(x=>x&&String(x).trim()))];
   const bal={};supNames.forEach(n=>{const o=S.supOpen.find(o2=>K(o2.name)===K(n));bal[K(n)]=N(o?o.open:0);});
@@ -167,7 +176,7 @@ const SUPA_URL='https://fhhcarbxrdwoyakruocf.supabase.co', SUPA_KEY='sb_publisha
 let sb=supabase.createClient(SUPA_URL,SUPA_KEY);
 let user=null, saveTimer=null;
 let S=loadLocal();let tab='dash';let q='';
-function norm(x){if(!x)return x;x.payroll=x.payroll||[];x.supOpen=x.supOpen||[];x.supRows=x.supRows||[];x.stk=x.stk||{date:'',counts:{}};x.stk.counts=x.stk.counts||{};return x;}
+function norm(x){if(!x)return x;x.payroll=x.payroll||[];x.supOpen=x.supOpen||[];x.supRows=x.supRows||[];x.fixed=x.fixed||[];x.stk=x.stk||{date:'',counts:{}};x.stk.counts=x.stk.counts||{};return x;}
 function loadLocal(){try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.inventory)return norm(x);}catch(e){}return norm(JSON.parse(JSON.stringify(SEED)));}
 function save(){localStorage.setItem(KEY,JSON.stringify(S));syncCloud();}
 function setSync(t){const e=document.getElementById('syncst');if(e)e.textContent=t;}
@@ -254,7 +263,7 @@ async function boot(){
   if(data&&data.session){user=data.session.user;await enterApp();}
   else{document.getElementById('loginOv').style.display='flex';}
 }
-const TABS=[['dash','📊 الملخص'],['sales','🧾 المبيعات'],['purch','🛒 المشتريات'],['inv','🏪 المخزون'],['stk','📋 الجرد الفعلي'],['recipe','📖 الريسيبي'],['menu','🍽️ المنيو'],['pay','💵 الرواتب'],['supp','🤝 الموردين']];
+const TABS=[['dash','📊 الملخص'],['sales','🧾 المبيعات'],['purch','🛒 المشتريات'],['inv','🏪 المخزون'],['stk','📋 الجرد الفعلي'],['recipe','📖 الريسيبي'],['menu','🍽️ المنيو'],['pay','💵 الرواتب'],['fix','📌 الثوابت'],['supp','🤝 الموردين']];
 const nf=(x,d=2)=>x==null||x===''?'':Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
 const cls=x=>x<0?'neg':'';
@@ -286,7 +295,7 @@ function render(keep,isSearch){
   const y=document.querySelector('.wrap')?document.querySelector('.wrap').scrollTop:0;
   const ae=document.activeElement;const aeInfo=isSearch&&ae&&ae.type==='search'?ae.selectionStart:null;
   document.getElementById('nav').innerHTML=TABS.map(([k,l])=>`<button class="${k===tab?'on':''}" onclick="tab='${k}';q='';render()">${l}</button>`).join('');
-  const V={dash,sales,purch,inv,stk,recipe,menu,pay,supp}[tab];
+  const V={dash,sales,purch,inv,stk,recipe,menu,pay,fix,supp}[tab];
   document.getElementById('main').innerHTML=V(R);
   if(keep){const w=document.querySelector('.wrap');if(w)w.scrollTop=y;}
   if(aeInfo!=null){const s=document.querySelector('input[type=search]');s.focus();s.setSelectionRange(aeInfo,aeInfo);}
@@ -375,6 +384,24 @@ function syncCost(){uiAsk('تحديث تكلفة المنيو من الريسي�
 function exportJSON(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();}
 function importJSON(el){const f=el.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!x.inventory)throw 0;S=norm(x);save();render();uiMsg('تم الاسترجاع');}catch(e){uiMsg('ملف غير صالح');}};r.readAsText(f);}
 function resetAll(){uiAsk('هترجع كل البيانات لبيانات الشيت الأصلية وتمسح اللي دخلته. متأكد؟',()=>{S=JSON.parse(JSON.stringify(SEED));save();render();});}
+function fix(R){
+  const T=R.tot;
+  const rows=S.fixed.map((r,i)=>match(r.name)?`<tr>
+   <td class="c">${i+1}</td>${inp('fixed',i,'name',r.name)}${inp('fixed',i,'amount',r.amount,'n')}${sel('fixed',i,'freq',r.freq||'شهري',['شهري','سنوي'])}
+   <td class="c">${nf(fixMonthly(r))}</td>${xbtn('fixed',i)}</tr>`:'').join('');
+  const payRow=S.payroll.length?`<tr class="sysrow"><td class="c">${S.fixed.length+1}</td><td class="c" style="text-align:right">رواتب (من صفحة الرواتب)</td><td class="c">${nf(T.payNet)}</td><td class="c">شهري</td><td class="c">${nf(T.payNet)}</td><td class="x"></td></tr>`:'';
+  return `${search()}
+  <div class="tools"><button class="btn" onclick="addRow('fixed',{name:'',amount:'',freq:'شهري'})">➕ إضافة بند</button></div>
+  <div class="cards">
+  <div class="card">إجمالي المبيعات (SAR)<b>${nf(T.sales)}</b></div>
+  <div class="card">إجمالي الربح<b class="${cls(T.profit)}">${nf(T.profit)}</b></div>
+  <div class="card">الثوابت الشهرية<b>${nf(T.fixedMonthly)}</b></div>
+  <div class="card">الثوابت السنوية<b>${nf(T.fixedYearly)}</b></div>
+  <div class="card">صافي الربح بعد الثوابت<b class="${cls(T.netProfit)}">${nf(T.netProfit)}</b></div>
+  <div class="card">نقطة التعادل (مبيعات)<b>${T.breakEven==null?'-':nf(T.breakEven)}</b></div></div>
+  <div class="wrap"><table><thead><tr><th>#</th><th>البند</th><th>المبلغ</th><th>التكرار</th><th>المبلغ الشهري</th><th></th></tr></thead><tbody>${rows}${payRow}</tbody>
+  <tfoot><tr><td colspan="4">الإجمالي الشهري</td><td>${nf(T.fixedMonthly)}</td><td></td></tr></tfoot></table></div>`;
+}
 function pay(R){
   const rows=S.payroll.map((r,i)=>match(r.name,r.notes)?`<tr>
    <td class="c">${i+1}</td>${inp('payroll',i,'name',r.name)}${inp('payroll',i,'salary',r.salary,'n')}${inp('payroll',i,'allow',r.allow,'n')}${inp('payroll',i,'ded',r.ded,'n')}
@@ -513,7 +540,7 @@ function tryPrint(){
   setTimeout(()=>{window.removeEventListener('beforeprint',onB);if(!heard)openPrintFallback();},900);
 }
 function printTab(){
-  const names={dash:'الملخص',sales:'المبيعات',purch:'المشتريات',inv:'المخزون',stk:'الجرد الفعلي',recipe:'الريسيبي',menu:'المنيو',pay:'الرواتب',supp:'كشف حساب الموردين'};
+  const names={dash:'الملخص',sales:'المبيعات',purch:'المشتريات',inv:'المخزون',stk:'الجرد الفعلي',recipe:'الريسيبي',menu:'المنيو',pay:'الرواتب',fix:'الثوابت',supp:'كشف حساب الموردين'};
   document.getElementById('ptitle').textContent='نظام التكاليف والمخزون — '+(names[tab]||'');
   document.getElementById('pdate').textContent='تاريخ التصدير: '+today();
   tryPrint();
