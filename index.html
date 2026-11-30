@@ -389,10 +389,10 @@ function resetAll(){uiAsk('هترجع كل البيانات لبيانات ال�
 function fix(R){
   const T=R.tot;
   const rows=S.fixed.map((r,i)=>match(r.name)?`<tr>
-   <td class="c">${i+1}</td>${inp('fixed',i,'name',r.name)}${inp('fixed',i,'amount',r.amount,'n')}${sel('fixed',i,'freq',r.freq||'شهري',['شهري','سنوي'])}
+   <td class="c">${i+1}</td><td>${inp('fixed',i,'name',r.name).replace(/^<td>|<\/td>$/g,'')}${r.temp?'<span class="sub"> مؤقت</span>':''}</td>${inp('fixed',i,'amount',r.amount,'n')}${sel('fixed',i,'freq',r.freq||'شهري',['شهري','سنوي'])}
    <td class="c"><input type="checkbox" style="width:auto;min-width:0" ${r.temp?'checked':''} onchange="setTemp('fixed',${i},this.checked)"></td>
    <td class="c">${nf(fixMonthly(r))}</td>${xbtn('fixed',i)}</tr>`:'').join('');
-  const payRow=S.payroll.length?`<tr class="sysrow"><td class="c">${S.fixed.length+1}</td><td class="c" style="text-align:right">الرواتب شاملة الإعاشة (صفحة الرواتب)</td><td class="c">${nf(T.payNet)}</td><td class="c">شهري</td><td class="c"></td><td class="c">${nf(T.payNet)}</td><td class="x"></td></tr>`:'';
+  const payRow=S.payroll.length?`<tr class="sysrow"><td class="c">${S.fixed.length+1}</td><td>الرواتب شاملة الإعاشة (صفحة الرواتب)</td><td class="c">${nf(T.payNet)}</td><td class="c">شهري</td><td class="c"></td><td class="c">${nf(T.payNet)}</td><td class="x"></td></tr>`:'';
   return `${search()}
   <div class="tools"><button class="btn" onclick="addRow('fixed',{name:'',amount:'',freq:'شهري'})">➕ إضافة بند</button></div>
   <div class="cards">
