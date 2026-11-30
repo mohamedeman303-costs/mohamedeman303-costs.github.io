@@ -97,12 +97,10 @@ tfoot td{background:#e8f0fa;font-weight:700;padding:6px 8px;position:sticky;bott
 <dialog id="passwordDialog" aria-labelledby="passwordTitle" dir="rtl">
 <form id="passwordForm" onsubmit="changePassword(event)">
 <h2 id="passwordTitle">تغيير الباسورد</h2>
-<p class="sub">بيانات شغلك هتفضل زي ما هي.</p>
 <label for="currentPassword">الباسورد الحالي</label>
 <input id="currentPassword" type="password" autocomplete="current-password" dir="ltr" required>
 <label for="newPassword">الباسورد الجديد</label>
-<input id="newPassword" type="password" autocomplete="new-password" dir="ltr" minlength="8" required aria-describedby="passwordHint">
-<p id="passwordHint" class="sub">8 حروف أو أرقام على الأقل.</p>
+<input id="newPassword" type="password" autocomplete="new-password" dir="ltr" minlength="8" required>
 <label for="confirmPassword">تأكيد الباسورد الجديد</label>
 <input id="confirmPassword" type="password" autocomplete="new-password" dir="ltr" minlength="8" required>
 <p id="passwordMessage" role="status" aria-live="polite"></p>
@@ -345,7 +343,7 @@ function inv(R){
    ${inp('inventory',i,'code',r.code)}${inp('inventory',i,'name',r.name)}${inp('inventory',i,'cat',r.cat)}${inp('inventory',i,'unit',r.unit)}${inp('inventory',i,'open',r.open,'n')}
    <td class="c">${nf(R.inventory[i].purchased,3)}</td><td class="c">${nf(R.inventory[i].consumed,3)}</td><td class="c ${cls(R.inventory[i].balance)}">${nf(R.inventory[i].balance,3)}</td>
    ${inp('inventory',i,'avg',r.avg,'n')}<td class="c">${nf(R.inventory[i].value)}</td>${xbtn('inventory',i)}</tr>`:'').join('');
-  return `<p class="sub">الرصيد الحالي = أول المدة + المشتريات − المستهلك (من المبيعات عبر الريسيبي). قيمة المخزون = الرصيد × متوسط سعر الشراء.</p>${search()}
+  return `${search()}
   <div class="tools"><button class="btn" onclick="addRow('inventory',{code:'',name:'مادة جديدة',cat:'',unit:'كيلو',open:0,avg:0})">➕ إضافة مادة</button></div>
   <div class="wrap"><table><thead><tr><th>الكود</th><th>اسم المادة</th><th>الفئة</th><th>الوحدة</th><th>كمية أول المدة</th><th>إجمالي المشتريات</th><th>إجمالي المستهلك</th><th>الرصيد الحالي</th><th>متوسط سعر الشراء</th><th>قيمة المخزون</th><th></th></tr></thead><tbody>${rows}</tbody>
   <tfoot><tr><td colspan="9">إجمالي قيمة المخزون</td><td>${nf(R.tot.invValue)}</td><td></td></tr></tfoot></table></div>`;
@@ -355,7 +353,7 @@ function recipe(R){
   const rows=S.recipe.map((r,i)=>match(r.product,r.material)?`<tr class="${R.recipe[i].ok?'':'warn'}">
    ${sel('recipe',i,'product',r.product,[...new Set([...menuNames(),...prods])])}${sel('recipe',i,'material',r.material,invNames())}
    ${inp('recipe',i,'qty',r.qty,'n')}<td class="c">${esc(R.recipe[i].unit)}</td><td class="c w">${R.recipe[i].ok?nf(R.recipe[i].cost,4):'❌ مش في المخزون'}</td>${xbtn('recipe',i)}</tr>`:'').join('');
-  return `<p class="sub">مكونات كل صنف. التكلفة = متوسط سعر المادة من المخزون × الكمية. تكلفة الصنف = مجموع تكلفة مكوناته.</p>
+  return `
   <div class="wrap" style="max-height:30vh"><table style="min-width:400px"><thead><tr><th>الصنف</th><th>التكلفة</th><th>سعر البيع</th><th>الربح</th></tr></thead><tbody>
   ${R.products.map(p=>`<tr><td class="c" style="text-align:right">${esc(p.product)}</td><td class="c">${nf(p.cost)}</td><td class="c">${nf(p.price)}</td><td class="c ${cls(p.profit)}">${nf(p.profit)}</td></tr>`).join('')}</tbody></table></div>
   <h3>تفاصيل الريسيبي</h3>${search()}
@@ -367,7 +365,7 @@ function menu(R){
    ${inp('menu',i,'code',r.code)}${inp('menu',i,'name',r.name)}${inp('menu',i,'cat',r.cat)}${inp('menu',i,'cost',r.cost,'n')}${inp('menu',i,'price',r.price,'n')}${inp('menu',i,'tax',r.tax,'n')}
    <td class="c ${cls(R.menu[i].margin)}">${nf(R.menu[i].margin)}</td><td class="c">${R.menu[i].pct==null?'':nf(R.menu[i].pct*100,1)+'%'}</td>
    <td class="c">${R.menu[i].recipeCost==null?'-':nf(R.menu[i].recipeCost)}</td>${xbtn('menu',i)}</tr>`:'').join('');
-  return `<p class="sub">هامش الربح = سعر البيع − التكلفة − الضريبة/الخدمة. نسبة الربح = الهامش ÷ التكلفة. "تكلفة المكونات" مكتوبة يدوي زي الشيت، وعمود "تكلفة الريسيبي" بيوريك التكلفة المحسوبة حالياً.</p>${search()}
+  return `${search()}
   <div class="tools"><button class="btn" onclick="addRow('menu',{code:'',name:'صنف جديد',cat:'',cost:0,price:0,tax:0})">➕ إضافة صنف</button>
   <button class="btn sec" onclick="syncCost()">🔄 تحديث التكلفة من الريسيبي</button></div>
   <div class="wrap"><table><thead><tr><th>الكود</th><th>اسم المنتج</th><th>الفئة</th><th>تكلفة المكونات</th><th>سعر البيع</th><th>ضريبة/خدمة</th><th>هامش الربح</th><th>نسبة الربح</th><th>تكلفة الريسيبي</th><th></th></tr></thead><tbody>${rows}</tbody>
@@ -381,7 +379,7 @@ function pay(R){
   const rows=S.payroll.map((r,i)=>match(r.name,r.notes)?`<tr>
    <td class="c">${i+1}</td>${inp('payroll',i,'name',r.name)}${inp('payroll',i,'salary',r.salary,'n')}${inp('payroll',i,'allow',r.allow,'n')}${inp('payroll',i,'ded',r.ded,'n')}
    <td class="c ${cls(R.payroll[i].net)}">${nf(R.payroll[i].net)}</td>${inp('payroll',i,'notes',r.notes)}${xbtn('payroll',i)}</tr>`:'').join('');
-  return `<p class="sub">صافي المستحق = الراتب + الإعاشة − الخصم.</p>${search()}
+  return `${search()}
   <div class="tools"><button class="btn" onclick="addRow('payroll',{name:'',salary:'',allow:'',ded:'',notes:''})">➕ إضافة عامل</button></div>
   <div class="wrap"><table><thead><tr><th>#</th><th>اسم العامل</th><th>الراتب</th><th>الإعاشة</th><th>الخصم</th><th>صافي المستحق</th><th>ملاحظات</th><th></th></tr></thead><tbody>${rows}</tbody>
   <tfoot><tr><td colspan="2">الإجمالي</td><td>${nf(R.tot.paySal)}</td><td>${nf(R.tot.payAllow)}</td><td>${nf(R.tot.payDed)}</td><td>${nf(R.tot.payNet)}</td><td colspan="2"></td></tr></tfoot></table></div>`;
@@ -432,8 +430,7 @@ function supp(R){
   const blankSec=blanks.length?`<div class="supsec"><h3>📄 حركات بدون اسم مورد</h3>
    <div class="wrap"><table><thead><tr><th>#</th><th>التاريخ</th><th>المورد</th><th>رقم المستند</th><th>البيان</th><th>قيمة البضاعة المستلمة</th><th>المبلغ المدفوع</th><th>الرصيد بعد الحركة</th><th></th></tr></thead>
    <tbody>${blanks.map(({r,i},j)=>supRowHtml(r,i,j,R)).join('')}</tbody></table></div></div>`:'';
-  return `<p class="sub hp">كل مورد له كشف مستقل تحت: رصيده الافتتاحي وحركاته ورصيده الحالي. الرصيد الحالي = الافتتاحي + قيمة البضاعة المستلمة − المدفوع. الرصيد بعد الحركة بيتحسب بترتيب الإدخال (مش بترتيب التاريخ).</p>
-  <div class="supsum"><h3>ملخص الموردين</h3>
+  return `<div class="supsum"><h3>ملخص الموردين</h3>
   <div class="wrap"><table style="min-width:520px"><thead><tr><th>المورد</th><th>الرصيد الافتتاحي</th><th>إجمالي البضاعة</th><th>إجمالي المدفوع</th><th>الرصيد الحالي</th></tr></thead><tbody>${sum}</tbody>
   <tfoot><tr><td>إجمالي مديونية الموردين</td><td></td><td>${nf(R.tot.supGoods)}</td><td>${nf(R.tot.supPaid)}</td><td class="${cls(R.tot.supBal)}">${nf(R.tot.supBal)}</td></tr></tfoot></table></div></div>
   <h3 class="hp">كشوف حسابات الموردين</h3>${search()}
@@ -470,7 +467,7 @@ function stk(R){
      <td class="c ${cls(diff)}">${has?nf(diff,3):''}</td>
      <td class="c ${cls(dv)}">${has?nf(dv):''}</td></tr>`;
   }).join('');
-  return `<p class="sub">الفرق = الفعلي − رصيد النظام: السالب عجز (هدر أو نقص)، والموجب زيادة. زر "اعتماد الفروقات" بيظبط المخزون على الفعلي.</p>${search()}
+  return `${search()}
   <div class="tools">تاريخ الجرد: <input style="width:110px" value="${esc(S.stk.date||today())}" onchange="S.stk.date=this.value;save()">
   <button class="btn sec" onclick="fillSys()">⇪ نسخ رصيد النظام</button>
   <button class="btn" onclick="applyStk()">✔ اعتماد الفروقات وتسوية المخزون</button>
