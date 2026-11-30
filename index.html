@@ -491,17 +491,24 @@ function openPrintFallback(){
   document.querySelectorAll('input').forEach(i=>{if(i.type!=='file')i.setAttribute('value',i.value);});
   const doc=new DOMParser().parseFromString('<!DOCTYPE html>'+document.documentElement.outerHTML,'text/html');
   doc.querySelectorAll('script').forEach(e=>e.remove());
-  doc.querySelectorAll('#askOv,#msgOv').forEach(e=>e.remove());
+  doc.querySelectorAll('#askOv,#msgOv,#printOv').forEach(e=>e.remove());
   const st=doc.createElement('style');
   st.textContent='@media screen{.imp{display:none}body[data-psupp] .supsec{display:none}body[data-psupp] .supsec.keep{display:block}body[data-psupp] .supsum,body[data-psupp] .hp{display:none}header,nav,.tools,.x,#syncst,#loginOv,#passwordDialog,#phead{display:none !important}body{background:#fff;font-size:11px}main{padding:0;max-width:none}.wrap{max-height:none;overflow:visible;border:0}th{position:static;font-size:10px}td,th{border:1px solid #999 !important}td input,td select{border:0}.card b{font-size:14px}#pfbBar{position:sticky;top:0;z-index:99;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#1f4e79;color:#fff;padding:10px 14px;font:14px Tahoma,Arial,sans-serif}#pfbBar button{background:#fff;color:#1f4e79;border:0;border-radius:6px;padding:8px 14px;font:inherit;cursor:pointer}}@media print{#pfbBar{display:none}}';
   doc.head.appendChild(st);
   const bar=doc.createElement('div');
   bar.id='pfbBar';
-  bar.innerHTML='<button onclick="window.print()">🖨 طباعة / حفظ PDF</button><span>لو زرار الطباعة مش بيرد على الموبايل: من سفاري افتح قائمة مشاركة واختار «طباعة» ثم احفظ كـ PDF.</span>';
+  bar.innerHTML='<button onclick="window.print()">🖨 طباعة / حفظ PDF</button><button onclick="parent.document.getElementById(&quot;printOv&quot;).remove()">✕ رجوع</button><span>لو زرار الطباعة مش بيرد على الموبايل: من سفاري افتح قائمة مشاركة واختار «طباعة» ثم احفظ كـ PDF.</span>';
   doc.body.insertBefore(bar,doc.body.firstChild);
   const url=URL.createObjectURL(new Blob(['<!DOCTYPE html>\n'+doc.documentElement.outerHTML],{type:'text/html'}));
-  const w=window.open(url,'_blank');
-  if(!w)uiMsg('المتصفح منع فتح صفحة الطباعة. افتح الموقع من سفاري واضغط تصدير PDF من هناك.');
+  const old=document.getElementById('printOv');if(old)old.remove();
+  const ov=document.createElement('div');
+  ov.id='printOv';
+  ov.style.cssText='position:fixed;inset:0;z-index:9999;background:#fff;';
+  const f=document.createElement('iframe');
+  f.style.cssText='width:100%;height:100%;border:0;background:#fff;';
+  f.src=url;
+  ov.appendChild(f);
+  document.body.appendChild(ov);
 }
 function tryPrint(){
   if(isStandalone()){openPrintFallback();return;}
