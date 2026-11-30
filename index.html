@@ -89,7 +89,6 @@ tfoot td{background:#e8f0fa;font-weight:700;padding:6px 8px;position:sticky;bott
 <div id="phead" style="display:none"><h2 id="ptitle"></h2><p id="pdate" class="sub"></p></div>
 <div id="loginOv" style="display:none"><div class="box">
 <h2>🍔 نظام التكاليف والمخزون</h2>
-<p class="sub">سجّل دخولك عشان توصل لبياناتك من أي جهاز</p>
 <input id="lemail" type="email" placeholder="اسم المستخدم (الإيميل)" autocomplete="username" dir="ltr">
 <input id="lpass" type="password" placeholder="كلمة السر" autocomplete="current-password" dir="ltr">
 <div class="err" id="lerr"></div>
@@ -98,12 +97,12 @@ tfoot td{background:#e8f0fa;font-weight:700;padding:6px 8px;position:sticky;bott
 <dialog id="passwordDialog" aria-labelledby="passwordTitle" dir="rtl">
 <form id="passwordForm" onsubmit="changePassword(event)">
 <h2 id="passwordTitle">تغيير الباسورد</h2>
-<p class="sub">اختار باسورد جديد مختلف عن الحالي. بيانات شغلك هتفضل زي ما هي.</p>
+<p class="sub">بيانات شغلك هتفضل زي ما هي.</p>
 <label for="currentPassword">الباسورد الحالي</label>
 <input id="currentPassword" type="password" autocomplete="current-password" dir="ltr" required>
 <label for="newPassword">الباسورد الجديد</label>
 <input id="newPassword" type="password" autocomplete="new-password" dir="ltr" minlength="8" required aria-describedby="passwordHint">
-<p id="passwordHint" class="sub">8 حروف أو أرقام على الأقل. الأفضل تستخدم باسورد طويل ومميز.</p>
+<p id="passwordHint" class="sub">8 حروف أو أرقام على الأقل.</p>
 <label for="confirmPassword">تأكيد الباسورد الجديد</label>
 <input id="confirmPassword" type="password" autocomplete="new-password" dir="ltr" minlength="8" required>
 <p id="passwordMessage" role="status" aria-live="polite"></p>
@@ -312,7 +311,7 @@ function dash(R){
   <div class="card">متوسط هامش الربح للمنيو<b>${nf(R.avgMargin)}</b></div></div>
   ${low.length?`<div class="note">⚠ أصناف رصيدها بالسالب: ${low.map(([i])=>esc(i.name)).join('، ')}</div>`:''}
   ${miss.length?`<div class="note">⚠ مواد في الريسيبي مش موجودة في المخزون (تكلفتها 0 زي الإكسل): ${miss.map(esc).join('، ')}</div>`:''}
-  ${mismatch.length?`<div class="note">ℹ تكلفة المنيو (مكتوبة يدوي زي الشيت) مختلفة عن تكلفة الريسيبي لـ ${mismatch.length} صنف. شوف تبويب المنيو، وزر "تحديث التكلفة من الريسيبي".</div>`:''}
+  ${mismatch.length?`<div class="note">ℹ تكلفة المنيو (مكتوبة يدوي زي الشيت) مختلفة عن تكلفة الريسيبي لـ ${mismatch.length} صنف.</div>`:''}
   <h3>ربحية الأصناف حسب الريسيبي</h3>
   <div class="wrap"><table><thead><tr><th>الصنف</th><th>التكلفة</th><th>سعر البيع</th><th>الربح</th></tr></thead><tbody>
   ${R.products.map(p=>`<tr><td class="c" style="text-align:right">${esc(p.product)}${p.inMenu?'':' <span class="sub">(مش في المنيو)</span>'}</td><td class="c">${nf(p.cost)}</td><td class="c">${nf(p.price)}</td><td class="c ${cls(p.profit)}">${nf(p.profit)}</td></tr>`).join('')}
@@ -323,7 +322,7 @@ function sales(R){
    <td class="c">${i+1}</td>${inp('sales',i,'date',r.date)}${inp('sales',i,'inv',r.inv)}${inp('sales',i,'note',r.note)}${sel('sales',i,'product',r.product,menuNames())}
    <td class="c">${r.product?esc(R.sales[i].ok?r.product:'❌ غير موجود'):''}</td>${inp('sales',i,'qty',r.qty,'n')}
    <td class="c">${nf(R.sales[i].price)}</td><td class="c">${nf(R.sales[i].cost)}</td><td class="c ${cls(R.sales[i].profit)}">${nf(R.sales[i].profit)}</td>${xbtn('sales',i)}</tr>`:'').join('');
-  return `<p class="sub">أدخل كل عملية بيع. المكونات بتتخصم من المخزون تلقائياً عبر الريسيبي.</p>${search()}
+  return `${search()}
   <div class="tools"><button class="btn" onclick="addRow('sales',{date:today(),inv:nextInv(),note:'',product:'',qty:''})">➕ إضافة بيع</button></div>
   <div class="wrap"><table><thead><tr><th>#</th><th>التاريخ</th><th>رقم الفاتورة</th><th>ملاحظة/العميل</th><th>اسم المنتج</th><th>تأكيد (تلقائي)</th><th>الكمية</th><th>سعر البيع</th><th>تكلفة المنتج</th><th>الربح</th><th></th></tr></thead><tbody>${rows}</tbody>
   <tfoot><tr><td colspan="6">الإجمالي</td><td class="">${nf(R.tot.qty,0)}</td><td>${nf(R.tot.sales)}</td><td>${nf(R.tot.cost)}</td><td>${nf(R.tot.profit)}</td><td></td></tr></tfoot></table></div>`;
@@ -336,7 +335,7 @@ function purch(R){
    <td class="c">${r.item?(R.purchases[i].ok?'✔':'❌ غير موجود'):''}</td>${inp('purchases',i,'qty',r.qty,'n')}
    <td><input type="number" step="any" value="${r.price===''||r.price==null?'':r.price}" placeholder="${r.item?nf(R.purchases[i].price):''}" onchange="setF('purchases',${i},'price',this.value,'n')"></td>
    <td class="c">${nf(R.purchases[i].total)}</td>${inp('purchases',i,'supplier',r.supplier)}${inp('purchases',i,'notes',r.notes)}${xbtn('purchases',i)}</tr>`:'').join('');
-  return `<p class="sub">أدخل كل عملية شراء، والمخزون بيتحدث لوحده. لو سبت سعر الوحدة فاضي بياخد متوسط سعر الشراء من المخزون (زي الشيت).</p>${search()}
+  return `${search()}
   <div class="tools"><button class="btn" onclick="addRow('purchases',{date:today(),item:'',qty:'',price:'',supplier:'',notes:''})">➕ إضافة شراء</button></div>
   <div class="wrap"><table><thead><tr><th>#</th><th>التاريخ</th><th>اسم المادة</th><th>تأكيد</th><th>الكمية</th><th>سعر الوحدة</th><th>إجمالي التكلفة</th><th>المورد</th><th>ملاحظات</th><th></th></tr></thead><tbody>${rows}</tbody>
   <tfoot><tr><td colspan="6">إجمالي المشتريات</td><td>${nf(R.tot.purchases)}</td><td colspan="3"></td></tr></tfoot></table></div>`;
@@ -382,7 +381,7 @@ function pay(R){
   const rows=S.payroll.map((r,i)=>match(r.name,r.notes)?`<tr>
    <td class="c">${i+1}</td>${inp('payroll',i,'name',r.name)}${inp('payroll',i,'salary',r.salary,'n')}${inp('payroll',i,'allow',r.allow,'n')}${inp('payroll',i,'ded',r.ded,'n')}
    <td class="c ${cls(R.payroll[i].net)}">${nf(R.payroll[i].net)}</td>${inp('payroll',i,'notes',r.notes)}${xbtn('payroll',i)}</tr>`:'').join('');
-  return `<p class="sub">صافي المستحق = الراتب + الإعاشة − الخصم. لو الإعاشة عندك بتتخصم مش بتتضاف، سجلها في عمود الخصم.</p>${search()}
+  return `<p class="sub">صافي المستحق = الراتب + الإعاشة − الخصم.</p>${search()}
   <div class="tools"><button class="btn" onclick="addRow('payroll',{name:'',salary:'',allow:'',ded:'',notes:''})">➕ إضافة عامل</button></div>
   <div class="wrap"><table><thead><tr><th>#</th><th>اسم العامل</th><th>الراتب</th><th>الإعاشة</th><th>الخصم</th><th>صافي المستحق</th><th>ملاحظات</th><th></th></tr></thead><tbody>${rows}</tbody>
   <tfoot><tr><td colspan="2">الإجمالي</td><td>${nf(R.tot.paySal)}</td><td>${nf(R.tot.payAllow)}</td><td>${nf(R.tot.payDed)}</td><td>${nf(R.tot.payNet)}</td><td colspan="2"></td></tr></tfoot></table></div>`;
@@ -431,7 +430,6 @@ function supp(R){
   }).join('');
   const blanks=S.supRows.map((r,i)=>({r,i})).filter(({r})=>!String(r.supplier||'').trim()&&match(r.date,r.supplier,r.doc,r.note));
   const blankSec=blanks.length?`<div class="supsec"><h3>📄 حركات بدون اسم مورد</h3>
-   <p class="sub">اكتب اسم المورد في عمود المورد والحركة هتنتقل لكشفه تلقائي (ولو مورد جديد هيظهر له كشف مستقل).</p>
    <div class="wrap"><table><thead><tr><th>#</th><th>التاريخ</th><th>المورد</th><th>رقم المستند</th><th>البيان</th><th>قيمة البضاعة المستلمة</th><th>المبلغ المدفوع</th><th>الرصيد بعد الحركة</th><th></th></tr></thead>
    <tbody>${blanks.map(({r,i},j)=>supRowHtml(r,i,j,R)).join('')}</tbody></table></div></div>`:'';
   return `<p class="sub hp">كل مورد له كشف مستقل تحت: رصيده الافتتاحي وحركاته ورصيده الحالي. الرصيد الحالي = الافتتاحي + قيمة البضاعة المستلمة − المدفوع. الرصيد بعد الحركة بيتحسب بترتيب الإدخال (مش بترتيب التاريخ).</p>
@@ -441,7 +439,6 @@ function supp(R){
   <h3 class="hp">كشوف حسابات الموردين</h3>${search()}
   <div class="tools"><button class="btn" onclick="addRow('supRows',{date:today(),supplier:'',doc:'',note:'',goods:'',paid:''})">➕ إضافة حركة</button></div>
   <details class="imp"><summary>📥 استيراد حركات من إكسل (لصق)</summary>
-   <p class="sub">انسخ من إكسل بالترتيب: التاريخ، المورد، رقم المستند، البيان، قيمة البضاعة المستلمة، المبلغ المدفوع — والصق هنا (كل صف في سطر)، وبعدين اضغط استيراد. الصفوف بتتوزع تلقائي على كشف كل مورد حسب اسمه.</p>
    <textarea id="impSupp" rows="6" style="width:100%;border:1px solid var(--line);border-radius:6px;padding:6px"></textarea>
    <div class="tools"><button class="btn" onclick="importSupp()">استيراد</button></div></details>
   ${secs||''}${blankSec}`;
@@ -473,7 +470,7 @@ function stk(R){
      <td class="c ${cls(diff)}">${has?nf(diff,3):''}</td>
      <td class="c ${cls(dv)}">${has?nf(dv):''}</td></tr>`;
   }).join('');
-  return `<p class="sub">عدّ الأصناف في المخزن واكتب الكمية الفعلية، والنظام يحسب الفرق وقيمته. الفرق = الفعلي − رصيد النظام: السالب عجز (هدر أو نقص)، والموجب زيادة. زر "اعتماد الفروقات" بيظبط المخزون على الفعلي.</p>${search()}
+  return `<p class="sub">الفرق = الفعلي − رصيد النظام: السالب عجز (هدر أو نقص)، والموجب زيادة. زر "اعتماد الفروقات" بيظبط المخزون على الفعلي.</p>${search()}
   <div class="tools">تاريخ الجرد: <input style="width:110px" value="${esc(S.stk.date||today())}" onchange="S.stk.date=this.value;save()">
   <button class="btn sec" onclick="fillSys()">⇪ نسخ رصيد النظام</button>
   <button class="btn" onclick="applyStk()">✔ اعتماد الفروقات وتسوية المخزون</button>
@@ -497,7 +494,7 @@ function openPrintFallback(){
   doc.head.appendChild(st);
   const bar=doc.createElement('div');
   bar.id='pfbBar';
-  bar.innerHTML='<button onclick="window.print()">🖨 طباعة / حفظ PDF</button><button onclick="parent.document.getElementById(&quot;printOv&quot;).remove()">✕ رجوع</button><span>لو زرار الطباعة مش بيرد على الموبايل: من سفاري افتح قائمة مشاركة واختار «طباعة» ثم احفظ كـ PDF.</span>';
+  bar.innerHTML='<button onclick="window.print()">🖨 طباعة / حفظ PDF</button><button onclick="parent.document.getElementById(&quot;printOv&quot;).remove()">✕ رجوع</button>';
   doc.body.insertBefore(bar,doc.body.firstChild);
   const url=URL.createObjectURL(new Blob(['<!DOCTYPE html>\n'+doc.documentElement.outerHTML],{type:'text/html'}));
   const old=document.getElementById('printOv');if(old)old.remove();
