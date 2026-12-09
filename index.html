@@ -141,35 +141,27 @@ function calc(S){
   // Recipe lines: cost = avg price (inventory) * qty ; unknown material -> 0
   // Consumption of each material = sum(recipe qty * sold qty of that product)
   const cons={};S.recipe.forEach(r=>{const q=sold[K(r.product)]||0;if(q)cons[K(r.material)]=(cons[K(r.material)]||0)+N(r.qty)*q;});
-  // Running weighted average: the item's own movements replayed in date order.
-  // Opening stock at its opening price; a purchase adds units at its invoice price and moves the average;
-  // a sale or waste removes units and leaves the average as it is. Rebuilt from scratch on every calc,
-  // so an edited, retyped or deleted line can never double count.
-  // Same date: purchases before sales. Undated movements (and waste, which has no date) count first.
-  const avgEff={},avgAuto={},invRow={},moves={};
+  // Moving average: driven by purchase lines only. Opening quantity at its opening price, then every
+  // purchase line of that item in date order, each one moving the average. Sales and waste never touch it
+  // (they only reduce the balance). Rebuilt from scratch on every calc, so an edited, retyped or deleted
+  // line can never double count. Undated purchase lines count first.
+  const avgEff={},avgAuto={},invRow={},plines={};
   S.inventory.forEach(i=>{const k=K(i.name);if(!(k in invRow))invRow[k]=i;});
-  Object.keys(invRow).forEach(k=>{avgEff[k]=N(invRow[k].avg);moves[k]=[];});
+  Object.keys(invRow).forEach(k=>{avgEff[k]=N(invRow[k].avg);plines[k]=[];});
   S.purchases.forEach((r,idx)=>{
-    if(!r.item)return;const k=K(r.item);if(!(k in moves))return;
+    if(!r.item)return;const k=K(r.item);if(!(k in plines))return;
     const q=N(r.qty),p=(r.price===''||r.price==null)?null:N(r.price);
     if(!(q>0)||p==null||!(p>0))return;
-    moves[k].push({d:(dnum(r.date)||0),t:1,q,p,o:idx});
+    plines[k].push({d:(dnum(r.date)||0),q,p,o:idx});
   });
-  S.sales.forEach((r,idx)=>{
-    const sq=N(r.qty);if(!r.product||!(sq>0))return;
-    const pk=K(r.product),d=(dnum(r.date)||0);
-    S.recipe.forEach(rc=>{
-      if(K(rc.product)!==pk)return;const k=K(rc.material);if(!(k in moves))return;
-      const amt=N(rc.qty)*sq;if(amt>0)moves[k].push({d,t:0,q:amt,o:idx});
-    });
-  });
-  Object.keys(moves).forEach(k=>{
-    const w=N(invRow[k].waste);if(w>0)moves[k].push({d:-1,t:0,q:w,o:-1});
-    if(!moves[k].some(m=>m.t===1))return; // no purchase lines: the opening price stands
-    let qty=Math.max(N(invRow[k].open),0),a=N(invRow[k].avg);
-    moves[k].sort((x,y)=>x.d-y.d||y.t-x.t||x.o-y.o).forEach(m=>{
-      if(m.t===1){const den=qty+m.q;a=den>0?(qty*a+m.q*m.p)/den:m.p;qty=den;}
-      else{qty=Math.max(qty-m.q,0);}
+  Object.keys(plines).forEach(k=>{
+    if(!plines[k].length)return;
+    const it=invRow[k];
+    let qty=Math.max(N(it.open),0),a=N(it.avg);
+    plines[k].sort((x,y)=>x.d-y.d||x.o-y.o).forEach(l=>{
+      const den=qty+l.q;
+      a=den>0?(qty*a+l.q*l.p)/den:l.p;
+      qty=den;
     });
     avgEff[k]=a;avgAuto[k]=true;
   });
@@ -216,7 +208,7 @@ const SUPA_URL='https://fhhcarbxrdwoyakruocf.supabase.co', SUPA_KEY='sb_publisha
 let sb=supabase.createClient(SUPA_URL,SUPA_KEY);
 let user=null, saveTimer=null;
 let S=loadLocal();let tab='dash';let q='';
-function norm(x){if(!x)return x;(x.inventory||[]).forEach(i=>{if(i.waste==null)i.waste=0});x.payroll=x.payroll||[];x.supOpen=x.supOpen||[];x.supRows=x.supRows||[];x.fixed=x.fixed||[];x.purchases=x.purchases||[];x.purchases.forEach(p=>{if(!p.lid)p.lid=newLid()});x.sales=x.sales||[];x.sales.forEach(p=>{if(!p.lid)p.lid=newLid()});x.avgLog=x.avgLog||[];x.stk=x.stk||{date:'',counts:{}};x.stk.counts=x.stk.counts||{};return x;}
+function norm(x){if(!x)return x;(x.inventory||[]).forEach(i=>{if(i.waste==null)i.waste=0});x.payroll=x.payroll||[];x.supOpen=x.supOpen||[];x.supRows=x.supRows||[];x.fixed=x.fixed||[];x.purchases=x.purchases||[];x.purchases.forEach(p=>{if(!p.lid)p.lid=newLid()});x.avgLog=x.avgLog||[];x.stk=x.stk||{date:'',counts:{}};x.stk.counts=x.stk.counts||{};return x;}
 function loadLocal(){try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.inventory)return norm(x);}catch(e){}return norm(JSON.parse(JSON.stringify(SEED)));}
 function save(){localStorage.setItem(KEY,JSON.stringify(S));syncCloud();}
 function setSync(t){const e=document.getElementById('syncst');if(e)e.textContent=t;}
@@ -316,9 +308,9 @@ function inp(tbl,i,f,v,type){if(type==='n'&&v!==''&&v!=null)v=Math.round(v*1e6)/
 function sel(tbl,i,f,v,list){return `<td><select onchange="setF('${tbl}',${i},'${f}',this.value,'')">${opts(list,v)}</select></td>`;}
 function setTemp(t,i,v){S[t][i].temp=!!v;save();render(true);}
 function setF(t,i,f,v,type){
-  const before=(t==='purchases'||t==='sales')?JSON.parse(JSON.stringify(S[t][i])):null;
+  const before=t==='purchases'?JSON.parse(JSON.stringify(S.purchases[i])):null;
   S[t][i][f]=(type==='n'?(v===''?'':parseFloat(v)):v);
-  if(t==='purchases'||t==='sales')afterMovementChange(t,'edit',before&&before.lid,before);
+  if(t==='purchases')afterPurchaseChange('edit',before&&before.lid,before);
   save();render(true);
 }
 function addRow(t,row){S[t].push(row);save();render();setTimeout(()=>{const w=document.querySelector('.wrap');if(w)w.scrollTop=w.scrollHeight},30);}
@@ -336,26 +328,26 @@ function uiMsg(msg){
   document.getElementById('msgOk').onclick=()=>{ov.style.display='none';};
 }
 function delRow(t,i){uiAsk('حذف الصف؟',()=>{
-  const before=(t==='purchases'||t==='sales')?JSON.parse(JSON.stringify(S[t][i])):null;
+  const before=t==='purchases'?JSON.parse(JSON.stringify(S.purchases[i])):null;
   S[t].splice(i,1);
-  if(t==='purchases'||t==='sales')afterMovementChange(t,'delete',before&&before.lid,before);
+  if(t==='purchases')afterPurchaseChange('delete',before&&before.lid,before);
   save();render();});}
 function newLid(){return 'L'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
 function fmtAt(iso){const d=new Date(iso);if(isNaN(d))return '';const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());}
-function lineLabel(r){if(!r)return '';const h=(r.date||'')+' · '+(r.item||r.product||'بدون مادة');if(r.item)return h+' · '+nf(r.qty,3)+' × '+nf(r.price)+' = '+nf(N(r.qty)*N(r.price));return h+' · بيع '+nf(r.qty,3);}
+function lineLabel(r){if(!r)return '';return (r.date||'')+' · '+(r.item||'بدون مادة')+' · '+nf(r.qty,3)+' × '+nf(r.price)+' = '+nf(N(r.qty)*N(r.price));}
 function initAvg(){
   const R=calc(S);let changed=false;
   S.inventory.forEach((it,idx)=>{if(it.curAvg==null||it.curAvg===''){it.curAvg=R.inventory[idx].avgEff;it.prevAvg=it.curAvg;changed=true;}});
   return changed;
 }
-function afterMovementChange(src,kind,lid,before){
+function afterPurchaseChange(kind,lid,before){
   const R=calc(S);S.avgLog=S.avgLog||[];let changed=false;
   S.inventory.forEach((it,idx)=>{
     const k=K(it.name),v=R.inventory[idx].avgEff;
     if(it.curAvg==null||it.curAvg===''){it.curAvg=v;return;}
     if(Math.abs(N(v)-N(it.curAvg))>1e-9){
-      const line=(S[src]||[]).find(p=>lid&&p.lid===lid);
-      S.avgLog.unshift({at:new Date().toISOString(),item:k,old:N(it.curAvg),new:N(v),kind:kind||'',src:src||'purchases',lid:lid||'',line:line?lineLabel(line):'',before:before?JSON.parse(JSON.stringify(before)):null});
+      const line=S.purchases.find(p=>lid&&p.lid===lid);
+      S.avgLog.unshift({at:new Date().toISOString(),item:k,old:N(it.curAvg),new:N(v),kind:kind||'',lid:lid||'',line:line?lineLabel(line):'',before:before?JSON.parse(JSON.stringify(before)):null});
       it.prevAvg=it.curAvg;it.curAvg=v;changed=true;
     }
   });
@@ -365,13 +357,12 @@ function afterMovementChange(src,kind,lid,before){
 }
 function undoAvg(idx){
   const e=(S.avgLog||[])[idx];if(!e)return;
-  const src=e.src||'purchases',arr=S[src]||S.purchases;
-  const j=arr.findIndex(r=>e.lid&&r.lid===e.lid);
-  if(e.kind==='delete'&&e.before){arr.push(JSON.parse(JSON.stringify(e.before)));}
-  else if(e.kind==='edit'&&e.before&&j>=0){const keep=arr[j].lid;Object.assign(arr[j],JSON.parse(JSON.stringify(e.before)));arr[j].lid=keep;}
-  else if(e.kind==='add'&&j>=0){arr.splice(j,1);}
+  const j=S.purchases.findIndex(r=>e.lid&&r.lid===e.lid);
+  if(e.kind==='delete'&&e.before){S.purchases.push(JSON.parse(JSON.stringify(e.before)));}
+  else if(e.kind==='edit'&&e.before&&j>=0){const keep=S.purchases[j].lid;Object.assign(S.purchases[j],JSON.parse(JSON.stringify(e.before)));S.purchases[j].lid=keep;}
+  else if(e.kind==='add'&&j>=0){S.purchases.splice(j,1);}
   else return;
-  afterMovementChange(src,'undo',e.lid,null);
+  afterPurchaseChange('undo',e.lid,null);
   save();render();
 }
 function avgLogPanel(){
