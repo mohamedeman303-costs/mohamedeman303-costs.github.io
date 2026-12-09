@@ -331,6 +331,7 @@ function delRow(t,i){uiAsk('حذف الصف؟',()=>{
   if(t==='purchases')afterPurchaseChange('delete',before&&before.lid,before);
   save();render();});}
 function newLid(){return 'L'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+function fmtAt(iso){const d=new Date(iso);if(isNaN(d))return '';const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes());}
 function lineLabel(r){if(!r)return '';return (r.date||'')+' · '+(r.item||'بدون مادة')+' · '+nf(r.qty,3)+' × '+nf(r.price)+' = '+nf(N(r.qty)*N(r.price));}
 function initAvg(){
   const R=calc(S);let changed=false;
@@ -365,7 +366,7 @@ function undoAvg(idx){
 function avgLogPanel(){
   const log=(S.avgLog||[]).slice(0,6);
   if(!log.length)return '';
-  const rows=log.map((e,i)=>`<tr><td class="c">${esc(e.item)}</td><td class="c">${nf(e.old,4)}</td><td class="c">${nf(e.new,4)}</td><td class="c">${esc((e.at||'').slice(0,16).replace('T',' '))}</td><td>${esc(e.line||'')}</td><td class="x"><button class="btn sec" style="padding:2px 8px" onclick="undoAvg(${i})">رجوع</button></td></tr>`).join('');
+  const rows=log.map((e,i)=>`<tr><td class="c">${esc(e.item)}</td><td class="c">${nf(e.old,4)}</td><td class="c">${nf(e.new,4)}</td><td class="c">${esc(fmtAt(e.at))}</td><td>${esc(e.line||'')}</td><td class="x"><button class="btn sec" style="padding:2px 8px" onclick="undoAvg(${i})">رجوع</button></td></tr>`).join('');
   return `<div class="card" style="margin-bottom:10px"><b>آخر تغييرات متوسط سعر الشراء</b><div class="wrap"><table><thead><tr><th>المادة</th><th>السعر قبل</th><th>السعر بعد</th><th>الوقت</th><th>سطر الفاتورة</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 function xbtn(t,i){return `<td class="x"><button class="btn red" style="padding:2px 8px" onclick="delRow('${t}',${i})">✕</button></td>`;}
