@@ -141,16 +141,33 @@ function calc(S){
   // Recipe lines: cost = avg price (inventory) * qty ; unknown material -> 0
   // Consumption of each material = sum(recipe qty * sold qty of that product)
   const cons={};S.recipe.forEach(r=>{const q=sold[K(r.product)]||0;if(q)cons[K(r.material)]=(cons[K(r.material)]||0)+N(r.qty)*q;});
-  // Weighted average: stock on hand before purchases at its average + the purchases at their unit prices
-  const boughtVal={};S.purchases.forEach((r,i)=>{if(r.item){const k=K(r.item);boughtVal[k]=(boughtVal[k]||0)+N(r.qty)*purchases[i].price;}});
-  const avgEff={};
-  S.inventory.forEach(i=>{const k=K(i.name);if(avgEff[k]===undefined)avgEff[k]=N(i.avg);});
-  Object.keys(boughtVal).forEach(k=>{const it=inv.get(k);if(!it)return;const p=bought[k]||0;if(p<=0)return;const base=Math.max(N(it.open)-(cons[k]||0),0);avgEff[k]=base>0?(base*N(it.avg)+boughtVal[k])/(base+p):boughtVal[k]/p;});
+  // Running weighted average: the item's opening price, then every purchase line of that item in date order.
+  // Rebuilt from scratch on each calc, so an edited, retyped or deleted line can never double count.
+  const avgEff={},avgAuto={},avgLines={},invRow={};
+  S.inventory.forEach(i=>{const k=K(i.name);if(!(k in invRow))invRow[k]=i;});
+  Object.keys(invRow).forEach(k=>{avgEff[k]=N(invRow[k].avg);avgLines[k]=[];});
+  S.purchases.forEach((r,idx)=>{
+    if(!r.item)return;const k=K(r.item);if(!(k in invRow))return;
+    const q=N(r.qty),p=(r.price===''||r.price==null)?null:N(r.price);
+    if(!(q>0)||p==null||!(p>0))return;
+    avgLines[k].push({q,p,d:(dnum(r.date)||0),idx});
+  });
+  Object.keys(avgLines).forEach(k=>{
+    if(!avgLines[k].length)return;
+    const it=invRow[k];
+    let st=Math.max(N(it.open)-(cons[k]||0)-N(it.waste),0),a=N(it.avg);
+    avgLines[k].sort((x,y)=>x.d-y.d||x.idx-y.idx).forEach(l=>{
+      const den=st+l.q;
+      a=den>0?(st*a+l.q*l.p)/den:l.p;
+      st=den;
+    });
+    avgEff[k]=a;avgAuto[k]=true;
+  });
   const avgOf=k=>avgEff[k]!==undefined?avgEff[k]:0;
   const recipe=S.recipe.map(r=>{const it=inv.get(K(r.material));return {unit:it?it.unit:'',cost:it?avgOf(K(r.material))*N(r.qty):0,ok:!!it};});
   const inventory=S.inventory.map(i=>{
     const k=K(i.name);const p=bought[k]||0,c=cons[k]||0,w=N(i.waste),bal=N(i.open)+p-c-w;const a=avgEff[k]!==undefined?avgEff[k]:N(i.avg);
-    return {purchased:p,consumed:c,waste:w,balance:bal,value:bal*a,avgEff:a};
+    return {purchased:p,consumed:c,waste:w,balance:bal,value:bal*a,avgEff:a,auto:!!avgAuto[k],baseAvg:N(i.avg)};
   });
   // Recipe cost per product
   const prodCost={};S.recipe.forEach((r,idx)=>{prodCost[K(r.product)]=(prodCost[K(r.product)]||0)+recipe[idx].cost;});
@@ -189,7 +206,7 @@ const SUPA_URL='https://fhhcarbxrdwoyakruocf.supabase.co', SUPA_KEY='sb_publisha
 let sb=supabase.createClient(SUPA_URL,SUPA_KEY);
 let user=null, saveTimer=null;
 let S=loadLocal();let tab='dash';let q='';
-function norm(x){if(!x)return x;(x.inventory||[]).forEach(i=>{if(i.waste==null)i.waste=0});x.payroll=x.payroll||[];x.supOpen=x.supOpen||[];x.supRows=x.supRows||[];x.fixed=x.fixed||[];x.stk=x.stk||{date:'',counts:{}};x.stk.counts=x.stk.counts||{};return x;}
+function norm(x){if(!x)return x;(x.inventory||[]).forEach(i=>{if(i.waste==null)i.waste=0});x.payroll=x.payroll||[];x.supOpen=x.supOpen||[];x.supRows=x.supRows||[];x.fixed=x.fixed||[];x.purchases=x.purchases||[];x.purchases.forEach(p=>{if(!p.lid)p.lid=newLid()});x.avgLog=x.avgLog||[];x.stk=x.stk||{date:'',counts:{}};x.stk.counts=x.stk.counts||{};return x;}
 function loadLocal(){try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.inventory)return norm(x);}catch(e){}return norm(JSON.parse(JSON.stringify(SEED)));}
 function save(){localStorage.setItem(KEY,JSON.stringify(S));syncCloud();}
 function setSync(t){const e=document.getElementById('syncst');if(e)e.textContent=t;}
@@ -270,6 +287,7 @@ async function enterApp(){
   await loadCloud();
   let migrated=false;
   S.fixed.forEach(r=>{if(Object.prototype.hasOwnProperty.call(r,'temp')){delete r.temp;migrated=true;}});
+  if(initAvg())migrated=true;
   if(migrated)save();
   setSync('✓ محفوظ أونلاين');
   render();
@@ -287,7 +305,12 @@ function opts(list,sel){return '<option value=""></option>'+list.map(v=>`<option
 function inp(tbl,i,f,v,type){if(type==='n'&&v!==''&&v!=null)v=Math.round(v*1e6)/1e6;return `<td><input ${type==='n'?'type="number" step="any"':''} value="${esc(v)}" onchange="setF('${tbl}',${i},'${f}',this.value,'${type||''}')"></td>`;}
 function sel(tbl,i,f,v,list){return `<td><select onchange="setF('${tbl}',${i},'${f}',this.value,'')">${opts(list,v)}</select></td>`;}
 function setTemp(t,i,v){S[t][i].temp=!!v;save();render(true);}
-function setF(t,i,f,v,type){S[t][i][f]=(type==='n'?(v===''?'':parseFloat(v)):v);save();render(true);}
+function setF(t,i,f,v,type){
+  const before=t==='purchases'?JSON.parse(JSON.stringify(S.purchases[i])):null;
+  S[t][i][f]=(type==='n'?(v===''?'':parseFloat(v)):v);
+  if(t==='purchases')afterPurchaseChange('edit',before&&before.lid,before);
+  save();render(true);
+}
 function addRow(t,row){S[t].push(row);save();render();setTimeout(()=>{const w=document.querySelector('.wrap');if(w)w.scrollTop=w.scrollHeight},30);}
 function uiAsk(msg,onYes){
   const ov=document.getElementById('askOv');
@@ -302,7 +325,49 @@ function uiMsg(msg){
   ov.style.display='flex';
   document.getElementById('msgOk').onclick=()=>{ov.style.display='none';};
 }
-function delRow(t,i){uiAsk('حذف الصف؟',()=>{S[t].splice(i,1);save();render();});}
+function delRow(t,i){uiAsk('حذف الصف؟',()=>{
+  const before=t==='purchases'?JSON.parse(JSON.stringify(S.purchases[i])):null;
+  S[t].splice(i,1);
+  if(t==='purchases')afterPurchaseChange('delete',before&&before.lid,before);
+  save();render();});}
+function newLid(){return 'L'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+function lineLabel(r){if(!r)return '';return (r.date||'')+' · '+(r.item||'بدون مادة')+' · '+nf(r.qty,3)+' × '+nf(r.price)+' = '+nf(N(r.qty)*N(r.price));}
+function initAvg(){
+  const R=calc(S);let changed=false;
+  S.inventory.forEach((it,idx)=>{if(it.curAvg==null||it.curAvg===''){it.curAvg=R.inventory[idx].avgEff;it.prevAvg=it.curAvg;changed=true;}});
+  return changed;
+}
+function afterPurchaseChange(kind,lid,before){
+  const R=calc(S);S.avgLog=S.avgLog||[];let changed=false;
+  S.inventory.forEach((it,idx)=>{
+    const k=K(it.name),v=R.inventory[idx].avgEff;
+    if(it.curAvg==null||it.curAvg===''){it.curAvg=v;return;}
+    if(Math.abs(N(v)-N(it.curAvg))>1e-9){
+      const line=S.purchases.find(p=>lid&&p.lid===lid);
+      S.avgLog.unshift({at:new Date().toISOString(),item:k,old:N(it.curAvg),new:N(v),kind:kind||'',lid:lid||'',line:line?lineLabel(line):'',before:before?JSON.parse(JSON.stringify(before)):null});
+      it.prevAvg=it.curAvg;it.curAvg=v;changed=true;
+    }
+  });
+  if(S.avgLog.length>30)S.avgLog.length=30;
+  if(changed){const R2=calc(S);S.menu.forEach((m,i)=>{if(R2.menu[i].recipeCost!=null)m.cost=R2.menu[i].recipeCost;});}
+  return changed;
+}
+function undoAvg(idx){
+  const e=(S.avgLog||[])[idx];if(!e)return;
+  const j=S.purchases.findIndex(r=>e.lid&&r.lid===e.lid);
+  if(e.kind==='delete'&&e.before){S.purchases.push(JSON.parse(JSON.stringify(e.before)));}
+  else if(e.kind==='edit'&&e.before&&j>=0){const keep=S.purchases[j].lid;Object.assign(S.purchases[j],JSON.parse(JSON.stringify(e.before)));S.purchases[j].lid=keep;}
+  else if(e.kind==='add'&&j>=0){S.purchases.splice(j,1);}
+  else return;
+  afterPurchaseChange('undo',e.lid,null);
+  save();render();
+}
+function avgLogPanel(){
+  const log=(S.avgLog||[]).slice(0,6);
+  if(!log.length)return '';
+  const rows=log.map((e,i)=>`<tr><td class="c">${esc(e.item)}</td><td class="c">${nf(e.old,4)}</td><td class="c">${nf(e.new,4)}</td><td class="c">${esc((e.at||'').slice(0,16).replace('T',' '))}</td><td>${esc(e.line||'')}</td><td class="x"><button class="btn sec" style="padding:2px 8px" onclick="undoAvg(${i})">رجوع</button></td></tr>`).join('');
+  return `<div class="card" style="margin-bottom:10px"><b>آخر تغييرات متوسط سعر الشراء</b><div class="wrap"><table><thead><tr><th>المادة</th><th>السعر قبل</th><th>السعر بعد</th><th>الوقت</th><th>سطر الفاتورة</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+}
 function xbtn(t,i){return `<td class="x"><button class="btn red" style="padding:2px 8px" onclick="delRow('${t}',${i})">✕</button></td>`;}
 function match(...a){return !q||a.join(' ').toLowerCase().includes(q.toLowerCase());}
 function search(){return `<div class="tools"><input type="search" placeholder="🔍 بحث" value="${esc(q)}" oninput="q=this.value;render(true,true)"></div>`;}
@@ -390,7 +455,7 @@ function addPurch(){
   const d=today(),n=dnum(d);
   if(PF.from&&n<dnum(PF.from))PF.from=isoOf(n);
   if(PF.to&&n>dnum(PF.to))PF.to=isoOf(n);
-  addRow('purchases',{date:d,item:'',qty:'',price:'',supplier:'',notes:''});
+  addRow('purchases',{date:d,item:'',qty:'',price:'',supplier:'',notes:'',lid:newLid()});
 }
 function purch(R){
   pfInit();
@@ -423,9 +488,10 @@ function inv(R){
   const rows=S.inventory.map((r,i)=>match(r.name,r.cat,r.code)?`<tr>
    ${inp('inventory',i,'code',r.code)}${inp('inventory',i,'name',r.name)}${inp('inventory',i,'cat',r.cat)}${inp('inventory',i,'unit',r.unit)}${inp('inventory',i,'open',r.open,'n')}
    <td class="c">${nf(R.inventory[i].purchased,3)}</td><td class="c">${nf(R.inventory[i].consumed,3)}</td>${inp('inventory',i,'waste',r.waste,'n')}<td class="c ${cls(R.inventory[i].balance)}">${nf(R.inventory[i].balance,3)}</td>
-   ${R.inventory[i].purchased>0?`<td class="c">${nf(R.inventory[i].avgEff,4)}</td>`:inp('inventory',i,'avg',r.avg,'n')}<td class="c">${nf(R.inventory[i].value)}</td>${xbtn('inventory',i)}</tr>`:'').join('');
+   ${R.inventory[i].auto?`<td class="c" title="متوسط تلقائي من فواتير الشراء — سعر أول المدة ${nf(R.inventory[i].baseAvg,4)}">${nf(R.inventory[i].avgEff,4)} <span class="tag inv">تلقائي</span></td>`:inp('inventory',i,'avg',r.avg,'n')}<td class="c">${nf(R.inventory[i].value)}</td>${xbtn('inventory',i)}</tr>`:'').join('');
   return `${search()}
   <div class="tools"><button class="btn" onclick="addRow('inventory',{code:'',name:'مادة جديدة',cat:'',unit:'كيلو',open:0,avg:0,waste:0})">➕ إضافة مادة</button></div>
+  ${avgLogPanel()}
   <div class="wrap"><table><thead><tr><th>الكود</th><th>اسم المادة</th><th>الفئة</th><th>الوحدة</th><th>كمية أول المدة</th><th>إجمالي المشتريات</th><th>إجمالي المستهلك</th><th>الهالك</th><th>الرصيد الحالي</th><th>متوسط سعر الشراء</th><th>قيمة المخزون</th><th></th></tr></thead><tbody>${rows}</tbody>
   <tfoot><tr><td colspan="10">إجمالي قيمة المخزون</td><td>${nf(R.tot.invValue)}</td><td></td></tr></tfoot></table></div>`;
 }
