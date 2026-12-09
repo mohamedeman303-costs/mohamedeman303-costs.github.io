@@ -391,6 +391,11 @@ function dash(R){
   const low=S.inventory.map((i,k)=>[i,R.inventory[k]]).filter(([i,r])=>r.balance<0);
   const miss=[...new Set(S.recipe.filter((r,k)=>!R.recipe[k].ok).map(r=>r.material))];
   const mismatch=S.menu.map((m,k)=>[m,R.menu[k]]).filter(([m,r])=>r.recipeCost!=null&&Math.abs(r.recipeCost-m.cost)>0.005);
+  const priced=S.menu.map((m,k)=>[m,R.menu[k]]).filter(([m])=>m.price!==''&&m.price!=null);
+  const menuAvgMargin=priced.length?priced.reduce((a,[m,r])=>a+r.margin,0)/priced.length:null;
+  const menuTotMargin=priced.reduce((a,[m,r])=>a+r.margin,0);
+  const menuTotPrice=priced.reduce((a,[m,r])=>a+Number(m.price),0);
+  const menuMarginPct=menuTotPrice?menuTotMargin/menuTotPrice:null;
   return `<div class="cards">
   <div class="card">إجمالي المبيعات (SAR)<b>${nf(T.sales)}</b></div>
   <div class="card">تكلفة المبيعات<b>${nf(T.cost)}</b></div>
@@ -400,7 +405,8 @@ function dash(R){
   <div class="card">قيمة المخزون الحالي<b>${nf(T.invValue)}</b></div>
   <div class="card">مديونية الموردين<b class="${cls(T.supBal)}">${nf(T.supBal)}</b></div>
   <div class="card">صافي الرواتب المستحقة<b>${nf(T.payNet)}</b></div>
-  <div class="card">متوسط هامش الربح للمنيو<b>${nf(R.avgMargin)}</b></div></div>
+  <div class="card">متوسط هامش الربح (SAR/منتج)<b>${menuAvgMargin==null?'- ':nf(menuAvgMargin)}</b></div>
+  <div class="card">هامش الربح من سعر البيع<b>${menuMarginPct==null?'- ':nf(menuMarginPct*100,1)+'%'}</b></div></div>
   ${low.length?`<div class="note">⚠ أصناف رصيدها بالسالب: ${low.map(([i])=>esc(i.name)).join('، ')}</div>`:''}
   ${miss.length?`<div class="note">⚠ مواد في الريسيبي مش موجودة في المخزون (تكلفتها 0 زي الإكسل): ${miss.map(esc).join('، ')}</div>`:''}
   ${mismatch.length?`<div class="note">ℹ تكلفة المنيو (مكتوبة يدوي زي الشيت) مختلفة عن تكلفة الريسيبي لـ ${mismatch.length} صنف.</div>`:''}
