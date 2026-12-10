@@ -71,6 +71,8 @@ table.ma-tbl{border-collapse:separate;border-spacing:0;width:auto;min-width:100%
 .ma-tot .ma-cell{font-size:13px}
 .ma-notes{margin-top:10px;font-size:12px;color:var(--muted);line-height:1.9}
 .ma-notes b{color:var(--txt);font-weight:600}
+.ma-est{display:inline-block;margin-right:6px;font-size:10px;padding:1px 5px;border-radius:8px;background:var(--warn-bg);color:var(--muted);font-weight:600;vertical-align:middle}
+.ma-none{color:var(--muted);font-size:11px}
 
 /* print / PDF export */
 @media print{html[data-theme="dark"]{--bg:#fff;--card:#fff;--txt:#000;--muted:#333;--pri:#1f4e79;--ok:#2e7d32;--bad:#c62828;--neg:#c62828;--pos:#2e7d32;--line:#999;--line2:#999;--cell:#f1f6fc;--inputbg:#fff;--foot:#e8f0fa;--accent:#1f4e79;--note-bg:#fff;--note-bd:#999;--warn-bg:#fff;--stk-bg:#fff;--taginv-bg:#fff;--taginv-tx:#000;--tagops-bg:#fff;--tagops-tx:#000;color-scheme:light}.imp{display:none}
@@ -711,9 +713,11 @@ function invPush(){
   });
   if(!cnt){uiMsg('مفيش مواد في صفحة المخزون');return;}
   val=Math.round(val*100)/100;
-  uiAsk('حفظ لقطة مخزون بتاريخ '+d.date+'؟ قيمة المخزون الحالية '+nf(val)+' لـ '+cnt+' مادة. لو فيه لقطة بنفس التاريخ هتتستبدل.',()=>{
+  const retro=d.iso!==isoOf(dnum(today()));
+  const head=retro?('تحذير: اللقطة بتسجل أرصدة وأسعار النهارده بتاريخ '+d.date+' — مش رصيد تاريخي.'):('حفظ لقطة مخزون بتاريخ '+d.date+'؟');
+  uiAsk(head+' قيمة المخزون الحالية '+nf(val)+' لـ '+cnt+' مادة. لو فيه لقطة بنفس التاريخ هتتستبدل.',()=>{
     S.invLog=S.invLog||[];
-    const rec={date:d.date,iso:d.iso,value:val,items:cnt,counts:counts,ts:new Date().toISOString()};
+    const rec={date:d.date,iso:d.iso,value:val,items:cnt,counts:counts,retro:retro,ts:new Date().toISOString()};
     const i2=S.invLog.findIndex(e=>String(e.iso||(dnum(e.date)!=null?isoOf(dnum(e.date)):''))===d.iso);
     if(i2>=0)S.invLog[i2]=rec;else S.invLog.push(rec);
     S.invLog.sort((a,b)=>String(a.iso).localeCompare(String(b.iso)));
@@ -727,8 +731,8 @@ function invDel(i){
 function invLogPanel(){
   const L=S.invLog||[];
   if(!L.length)return '<div class="note">لسه مفيش لقطات مخزون محفوظة. دوس «حفظ مخزون آخر الشهر» في آخر كل شهر، والتحليل الشهري هيقرأ منها مخزون أول وآخر الشهر.</div>';
-  const rows=L.map((e,j)=>'<tr><td class="c">'+esc(e.date)+'</td><td class="c">'+nf(e.value)+'</td><td class="c">'+(e.items||Object.keys(e.counts||{}).length)+'</td><td class="x"><button class="btn red" style="padding:2px 8px" onclick="invDel('+j+')">✕</button></td></tr>').reverse().join('');
-  return '<h3>لقطات المخزون السابقة</h3><div class="wrap"><table><thead><tr><th>تاريخ اللقطة</th><th>قيمة المخزون (SAR)</th><th>عدد المواد</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+  const rows=L.map((e,j)=>'<tr><td class="c">'+esc(e.date)+'</td><td class="c">'+nf(e.value)+'</td><td class="c">'+(e.items||Object.keys(e.counts||{}).length)+'</td><td class="c">'+(e.retro?'<span class="tag ops">بأثر رجعي</span>':'<span class="sub">في تاريخها</span>')+'</td><td class="x"><button class="btn red" style="padding:2px 8px" onclick="invDel('+j+')">✕</button></td></tr>').reverse().join('');
+  return '<h3>لقطات المخزون السابقة</h3><div class="wrap"><table><thead><tr><th>تاريخ اللقطة</th><th>قيمة المخزون (SAR)</th><th>عدد المواد</th><th>النوع</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>';
 }
 
 // ===== التحليل الشهري =====
@@ -749,14 +753,15 @@ function maSet(mk,f,v){
 function maRange(mk){const y=+mk.slice(0,4),mo=+mk.slice(5,7);const last=new Date(y,mo,0).getDate();return {start:mk+'-01',end:mk+'-'+String(last).padStart(2,'0')};}
 function maLastStk(pred){
   let best=null;
-  (S.invLog||[]).forEach(e=>{const n=dnum(e.date);if(n==null)return;const iso=e.iso||isoOf(n);if(pred(iso)&&(!best||iso>=best.iso))best={iso:iso,value:N(e.value),date:e.date};});
+  (S.invLog||[]).forEach(e=>{const n=dnum(e.date);if(n==null)return;const iso=e.iso||isoOf(n);if(pred(iso)&&(!best||iso>=best.iso))best={iso:iso,value:N(e.value),date:e.date,retro:!!e.retro};});
   return best;
 }
 function maCompute(R){
   const prodCost={};
   S.recipe.forEach((r,i)=>{prodCost[K(r.product)]=(prodCost[K(r.product)]||0)+R.recipe[i].cost;});
-  let autoWaste=0;
-  S.inventory.forEach((r,i)=>{autoWaste+=N(r.waste)*N(R.inventory[i].avgEff);});
+  // آخر تاريخ اتغيّر فيه سعر خامة (من سطور الشراء المؤرخة) — أساس تنبيه "تقديري"
+  let lastPriceIso=null;
+  S.purchases.forEach(r=>{const n=dnum(r.date);if(n==null)return;const q=N(r.qty),pr=N(r.price);if(!(q>0)||!(pr>0))return;const iso=isoOf(n);if(!lastPriceIso||iso>lastPriceIso)lastPriceIso=iso;});
   const out=[];let prev=null;
   MA_MONTHS.forEach(([mk,label])=>{
     const m=maGet(mk),rg=maRange(mk);
@@ -771,7 +776,7 @@ function maCompute(R){
     const manSales=(m.sales===''||m.sales==null)?null:N(m.sales);
     const manOther=(m.other===''||m.other==null)?null:N(m.other);
     const manWaste=(m.waste===''||m.waste==null)?null:N(m.waste);
-    const waste=manWaste!=null?manWaste:autoWaste;
+    const waste=manWaste;
     const closeInv=manClose!=null?manClose:(aIn?aIn.value:null);
     const openInv=aBef?aBef.value:prev;
     const sales=manSales!=null?manSales:itemSales;
@@ -783,14 +788,16 @@ function maCompute(R){
     const pct=(a,b)=>(b>0&&a!=null)?a/b:null;
     const diff=(actual!=null)?actual-theo:null;
     const profit=(actual!=null)?sales-actual-other:null;
-    const unexplained=(diff!=null)?diff-waste:null;
+    const unexplained=(diff!=null&&waste!=null)?diff-waste:null;
     const rec={mk:mk,label:label,openInv:openInv,closeInv:closeInv,purch:purch,actual:actual,actualMan:manAct!=null,
-      openSrc:aBef?('لقطة '+aBef.date):(prev!=null?'مرحّل من الشهر السابق':''),
-      closeSrc:manClose!=null?'يدوي':(aIn?('لقطة '+aIn.date):''),
+      openSrc:aBef?('لقطة '+aBef.date+(aBef.retro?' (بأثر رجعي)':'')):(prev!=null?'مرحّل من الشهر السابق':''),
+      closeSrc:manClose!=null?'يدوي':(aIn?('لقطة '+aIn.date+(aIn.retro?' (بأثر رجعي)':'')):''),
+      openRetro:!!(aBef&&aBef.retro),closeRetro:!!(aIn&&aIn.retro),
       sales:sales,salesMan:manSales!=null,itemSales:itemSales,
       fixedAuto:fixedAuto,payAuto:payAuto,otherMan:otherMan,otherManSet:manOther!=null,other:other,
-      waste:waste,wasteMan:manWaste!=null,autoWaste:autoWaste,
+      waste:waste,wasteMan:manWaste!=null,
       theo:theo,diff:diff,profit:profit,lines:lines,
+      theoStale:(lastPriceIso!=null&&rg.end<lastPriceIso),lastPriceIso:lastPriceIso,
       pctActual:pct(actual,sales),pctTheo:pct(theo,sales),pctDiff:pct(diff,sales),pctProfit:pct(profit,sales),
       unexplained:unexplained,pctWaste:pct(waste,sales),pctUnexp:pct(unexplained,sales),
       raw:{sales:m.sales,other:m.other,closeInv:m.closeInv,actual:m.actual,waste:m.waste},
@@ -804,12 +811,20 @@ function maCompute(R){
 function maClose(mk){
   const m=maGet(mk);
   if(m.closed){uiMsg('الشهر مقفول بالفعل');return;}
-  uiAsk('إقفال '+maLabel(mk)+'؟ الأرقام هتتخزن زي ما هي، وأي تعديل بعده لازم تفتح الشهر تاني.',()=>{
+  const cw=maCompute(calc(S)).filter(x=>x.mk===mk)[0]||{};
+  const warn=[];
+  if(cw.actual==null)warn.push('المستهلك الفعلي مش محسوب (ناقص مخزون أول أو آخر الشهر)');
+  if(cw.waste==null)warn.push('الهالك غير مسجل');
+  if(cw.openRetro||cw.closeRetro)warn.push('فيه لقطة مخزون بأثر رجعي (أرصدة النهارده بتاريخ قديم)');
+  if(cw.theoStale)warn.push('المستهلك النظري تقديري بأسعار الخامات الحالية');
+  if(cw.salesMan&&Math.abs(cw.sales-cw.itemSales)>0.5)warn.push('المبيعات اليدوية مختلفة عن مبيعات الأصناف المسجلة');
+  const head=warn.length?('تحذير قبل الإقفال — الشهر فيه قيم ناقصة أو تقديرية: • '+warn.join(' • ')+' . '):'';
+  uiAsk(head+'إقفال '+maLabel(mk)+'؟ الأرقام هتتخزن زي ما هي، وأي تعديل بعده لازم تفتح الشهر تاني.',()=>{
     const R=calc(S);
     const c=maCompute(R).filter(x=>x.mk===mk)[0];
     m.snap={openInv:c.openInv,closeInv:c.closeInv,purch:c.purch,actual:c.actual,actualMan:c.actualMan,openSrc:c.openSrc,closeSrc:c.closeSrc,
       sales:c.sales,salesMan:c.salesMan,itemSales:c.itemSales,fixedAuto:c.fixedAuto,payAuto:c.payAuto,otherMan:c.otherMan,otherManSet:c.otherManSet,other:c.other,
-      waste:c.waste,wasteMan:c.wasteMan,autoWaste:c.autoWaste,
+      waste:c.waste,wasteMan:c.wasteMan,openRetro:c.openRetro,closeRetro:c.closeRetro,theoStale:c.theoStale,lastPriceIso:c.lastPriceIso,
       theo:c.theo,diff:c.diff,profit:c.profit,lines:c.lines,
       pctActual:c.pctActual,pctTheo:c.pctTheo,pctDiff:c.pctDiff,pctProfit:c.pctProfit,
       unexplained:c.unexplained,pctWaste:c.pctWaste,pctUnexp:c.pctUnexp,raw:c.raw,closedAt:new Date().toISOString()};
@@ -844,6 +859,8 @@ function ma(R){
   const grp=name=>`<tr class="ma-grp"><td class="ma-lbl">${name}</td><td colspan="${cols.length}"></td></tr>`;
   const sum=k=>all.reduce((a,c)=>a+(c[k]||0),0);
   const tSales=sum('sales'),tAct=sum('actual'),tTheo=sum('theo'),tProf=sum('profit'),tWaste=sum('waste'),tUnexp=sum('unexplained');
+  const anyWaste=all.some(c=>c.waste!=null),anyUnexp=all.some(c=>c.unexplained!=null);
+  const lastP=(all.filter(c=>c.lastPriceIso).map(c=>c.lastPriceIso).sort().pop())||null;
   const notes=[];
   all.forEach(c=>{
     if(!c.closed&&c.salesMan&&Math.abs(c.sales-c.itemSales)>0.5)
@@ -853,7 +870,12 @@ function ma(R){
   if(missing.length)notes.push('<b>ناقص تكلفة فعلية:</b> '+missing.map(esc).join('، ')+' — محتاج مخزون أول وآخر الشهر (لقطة مخزون من صفحة المخزون أو إدخال يدوي)، أو تدخل المستهلك الفعلي مباشرة.');
   const closedM=all.filter(c=>c.closed).map(c=>c.label);
   if(closedM.length)notes.push('<b>شهور مقفولة ومحفوظة بأرقامها:</b> '+closedM.map(esc).join('، '));
-  if(all.some(c=>!c.wasteMan&&c.autoWaste>0))notes.push('الهالك متجمع من حقل الهالك في صفحة المخزون، وهو غير مؤرخ بالشهور، فنفس الرقم بيظهر في كل شهر — عدّله يدوي لو عندك تفصيل شهري.');
+  const noWaste=all.filter(c=>!c.closed&&c.waste==null).map(c=>c.label);
+  if(noWaste.length)notes.push('<b>الهالك غير مسجل</b> في: '+noWaste.map(esc).join('، ')+' — بيتسجل يدوي لكل شهر من خانته، ومش بيتوزع أوتوماتيك على الشهور.');
+  const retroM=all.filter(c=>c.openRetro||c.closeRetro).map(c=>c.label);
+  if(retroM.length)notes.push('<b>لقطة مخزون بأثر رجعي:</b> '+retroM.map(esc).join('، ')+' — اللقطة بتسجل أرصدة وأسعار يوم حفظها مش رصيد تاريخ الشهر، فتكلفة الشهر دي تقديرية.');
+  const staleM=all.filter(c=>c.theoStale).map(c=>c.label);
+  if(staleM.length)notes.push('<b>المستهلك النظري تقديري</b> في: '+staleM.map(esc).join('، ')+' — محسوب بأسعار الخامات الحالية، وآخر تغيير في أسعار الخامات كان '+esc(lastP||'—')+'.');
   const noData=!all.some(c=>c.sales>0)&&!all.some(c=>c.openInv!=null||c.closeInv!=null);
   if(noData)notes.unshift('<b>لسه مفيش بيانات:</b> احفظ لقطة مخزون من صفحة المخزون (زرار «حفظ مخزون آخر الشهر»)، واكتب مبيعات كل شهر، والباقي بيتحسب لوحده.');
   const hdr=cols.map(c=>`<th>${c.label} 2026</th>`).join('');
@@ -862,7 +884,7 @@ function ma(R){
   <div class="card">إجمالي المستهلك الفعلي<b>${nf(tAct)}</b></div>
   <div class="card">إجمالي المستهلك النظري<b>${nf(tTheo)}</b></div>
   <div class="card">إجمالي الربح التشغيلي<b class="${cls(tProf)}">${nf(tProf)}</b></div></div>
-  <div class="ma-mini"><span>الهالك المسجل: ${nf(tWaste)}</span><span>العجز غير المفسر: <span class="${cls(tUnexp)}">${nf(tUnexp)}</span></span></div>
+  <div class="ma-mini"><span>الهالك المسجل: ${anyWaste?nf(tWaste):'غير مسجل'}</span><span>العجز غير المفسر: ${anyUnexp?'<span class="'+cls(tUnexp)+'">'+nf(tUnexp)+'</span>':'غير مسجل'}</span></div>
   <div class="ma-bar"><button class="btn sec" onclick="maToggleEdit()">✎ ${MA_EDIT.all?'إخفاء التعديل':'تعديل'}</button><span class="ma-note">اضغط على أي خانة تعدّلها، والقيم الباهتة أوتوماتيك من البيانات المسجلة.</span></div>
   <div class="ma-wrap"><table class="ma-tbl"><thead><tr><th class="ma-lbl">البند</th>${hdr}</tr></thead><tbody>
   ${grp('المبيعات')}
@@ -878,10 +900,10 @@ function ma(R){
   ${grp('التكلفة')}
   ${row('المستهلك الفعلي (تكلفة البضاعة المباعة)',c=>editable(c,'actual',money(c.actual),c.actualMan?'':'auto'),{tot:true})}
   ${row('نسبة المستهلك الفعلي من المبيعات',c=>plain(pctv(c.pctActual)))}
-  ${row('المستهلك النظري (من الريسبي)',c=>plain(money(c.theo)))}
+  ${row('المستهلك النظري (من الريسبي)',c=>plain(money(c.theo)+(c.theoStale?'<span class="ma-est" title="محسوب بأسعار الخامات الحالية">تقديري</span>':'')))}
   ${row('نسبة المستهلك النظري من المبيعات',c=>plain(pctv(c.pctTheo)))}
   ${row('الفرق (الفعلي − النظري)',c=>plain(`<span class="${cls(c.diff)}">${money(c.diff)}</span>`))}
-  ${row('الهالك المسجل',c=>editable(c,'waste',money(c.waste),c.wasteMan?'':'auto'))}
+  ${row('الهالك المسجل',c=>editable(c,'waste',c.wasteMan?money(c.waste):'<span class="ma-none">غير مسجل</span>',''))}
   ${row('العجز غير المفسر (الفعلي − النظري − الهالك)',c=>plain(`<span class="neg">${money(c.unexplained)}</span>`),{tot:true})}
   ${grp('الربح والنسب')}
   ${row('الربح التشغيلي',c=>plain(`<span class="${cls(c.profit)}">${money(c.profit)}</span>`),{tot:true})}
@@ -963,7 +985,7 @@ boot();
 <script>
 /* build freshness check: reloads once when a newer build is published */
 (function(){
-  var BUILD='20261210-0923', lastAct=0, lastCheck=0, tries=0;
+  var BUILD='20261210-1200', lastAct=0, lastCheck=0, tries=0;
   function mark(){lastAct=Date.now();}
   document.addEventListener('input',mark,true);
   document.addEventListener('change',mark,true);
@@ -1000,3 +1022,4 @@ boot();
   document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')later(1500);});
 })();
 </script></body></html>
+
