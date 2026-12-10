@@ -56,7 +56,8 @@ tr.sysrow td{background:var(--cell)}
 table.ma-tbl{border-collapse:separate;border-spacing:0;width:auto;min-width:100%;font-variant-numeric:tabular-nums}
 .ma-tbl th,.ma-tbl td{white-space:nowrap;border-bottom:1px solid var(--line2)}
 .ma-tbl thead th{position:sticky;top:0;z-index:3;background:var(--pri);color:#fff;font-weight:600;font-size:12.5px;padding:9px 10px;text-align:center}
-.ma-tbl thead th.ma-lbl{right:0;z-index:5}
+.ma-tbl thead th.ma-lbl{right:0;z-index:5;padding:9px 12px;text-align:right}
+.ma-tbl td,.ma-tbl th{vertical-align:middle}
 .ma-tbl .ma-lbl{position:sticky;right:0;background:var(--card);text-align:right;padding:7px 12px;font-size:12.5px;border-left:1px solid var(--line);min-width:236px;z-index:2;color:var(--txt);font-weight:400}
 .ma-cell{text-align:center;padding:7px 10px;min-width:108px;font-size:12.5px;color:var(--txt)}
 .ma-cell.auto{color:var(--muted)}
@@ -65,7 +66,7 @@ table.ma-tbl{border-collapse:separate;border-spacing:0;width:auto;min-width:100%
 .ma-clk{cursor:pointer}
 .ma-clk:hover{background:var(--cell);box-shadow:inset 0 0 0 1px var(--line)}
 .ma-edit-in{width:100%;border:1px solid var(--pri2)!important;background:var(--inputbg)!important;border-radius:4px;padding:3px 4px;font:inherit;font-size:12.5px;text-align:center;color:var(--txt)}
-.ma-grp .ma-lbl,.ma-grp td{background:var(--line2);color:var(--muted);font-size:11px;font-weight:700;padding:5px 12px;text-align:right;letter-spacing:.4px}
+.ma-grp .ma-lbl,.ma-grp td{background:var(--line2);color:var(--muted);font-size:11px;font-weight:700;padding:7px 12px;text-align:right;letter-spacing:.4px}
 .ma-tot .ma-lbl,.ma-tot .ma-cell{background:var(--foot);font-weight:700;color:var(--txt)}
 .ma-tot .ma-cell{font-size:13px}
 .ma-notes{margin-top:10px;font-size:12px;color:var(--muted);line-height:1.9}
@@ -778,8 +779,7 @@ function maReopen(mk){
   });
 }
 let MA_EDIT={all:false,cell:null};
-function maEdit(mk,f){MA_EDIT.cell=mk+'|'+f;render(true);}
-function maBlur(){if(MA_EDIT.cell){MA_EDIT.cell=null;render(true);}}
+function maEdit(mk,f){MA_EDIT.cell=mk+'|'+f;render(true);const i=document.querySelector('.ma-edit-in');if(i){i.focus();if(i.select)try{i.select();}catch(e){}}}
 function maToggleEdit(){MA_EDIT.all=!MA_EDIT.all;MA_EDIT.cell=null;render();}
 function ma(R){
   const all=maCompute(R);
@@ -792,7 +792,7 @@ function ma(R){
     const k=c.mk+'|'+f;
     if(MA_EDIT.all||MA_EDIT.cell===k){
       const raw=c.raw[f];
-      return `<td class="ma-cell"><input class="ma-edit-in" type="number" step="any" value="${raw===''||raw==null?'':esc(raw)}" onchange="maSet('${c.mk}','${f}',this.value)" onblur="maBlur()"></td>`;
+      return `<td class="ma-cell"><input class="ma-edit-in" type="number" step="any" value="${raw===''||raw==null?'':esc(raw)}" onchange="maSet('${c.mk}','${f}',this.value)"></td>`;
     }
     return `<td class="ma-cell ma-clk ${extra||''}" title="اضغط للتعديل" onclick="maEdit('${c.mk}','${f}')">${disp}</td>`;
   };
@@ -917,7 +917,7 @@ boot();
 <script>
 /* build freshness check: reloads once when a newer build is published */
 (function(){
-  var BUILD='20261210-0906', lastAct=0, lastCheck=0, tries=0;
+  var BUILD='20261210-0909', lastAct=0, lastCheck=0, tries=0;
   function mark(){lastAct=Date.now();}
   document.addEventListener('input',mark,true);
   document.addEventListener('change',mark,true);
