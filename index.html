@@ -199,7 +199,7 @@ function calc(S){
   // Recipe cost per product
   const prodCost={};S.recipe.forEach((r,idx)=>{prodCost[K(r.product)]=(prodCost[K(r.product)]||0)+recipe[idx].cost;});
   const menuOut=S.menu.map(m=>{const tax=N(m.tax);const margin=N(m.price)-N(m.cost)-(tax===0?0:tax);
-    return {margin,pct:N(m.cost)?margin/N(m.cost):null,recipeCost:prodCost[K(m.name)]};});
+    return {margin,pct:N(m.price)?margin/N(m.price):null,recipeCost:prodCost[K(m.name)]};});
   const avgMargin=menuOut.length?menuOut.reduce((a,b)=>a+b.margin,0)/menuOut.length:0;
   const products=[...new Set(S.recipe.map(r=>r.product))].map(p=>{
     const m=menu.get(K(p));const cost=prodCost[K(p)]||0;const price=m?N(m.price):0;
@@ -549,7 +549,7 @@ function menu(R){
   return `${search()}
   <div class="tools"><button class="btn" onclick="addRow('menu',{code:'',name:'صنف جديد',cat:'',cost:0,price:0,tax:0})">➕ إضافة صنف</button>
   <button class="btn sec" onclick="syncCost()">🔄 تحديث التكلفة من الريسيبي</button></div>
-  <div class="wrap"><table><thead><tr><th>الكود</th><th>اسم المنتج</th><th>الفئة</th><th>تكلفة المكونات</th><th>سعر البيع</th><th>ضريبة/خدمة</th><th>هامش الربح</th><th>نسبة الربح</th><th>تكلفة الريسيبي</th><th></th></tr></thead><tbody>${rows}</tbody>
+  <div class="wrap"><table><thead><tr><th>الكود</th><th>اسم المنتج</th><th>الفئة</th><th>تكلفة المكونات</th><th>سعر البيع</th><th>ضريبة/خدمة</th><th>هامش الربح</th><th>هامش الربح %</th><th>تكلفة الريسيبي</th><th></th></tr></thead><tbody>${rows}</tbody>
   <tfoot><tr><td colspan="6">متوسط هامش الربح</td><td>${nf(R.avgMargin)}</td><td colspan="3"></td></tr></tfoot></table></div>`;
 }
 function syncCost(){uiAsk('تحديث تكلفة المنيو من الريسيبي لكل الأصناف؟',()=>{const R=calc(S);S.menu.forEach((m,i)=>{if(R.menu[i].recipeCost!=null)m.cost=R.menu[i].recipeCost;});save();render();});}
@@ -1022,4 +1022,5 @@ boot();
   document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')later(1500);});
 })();
 </script></body></html>
+
 
