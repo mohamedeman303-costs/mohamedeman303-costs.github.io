@@ -522,7 +522,7 @@ function inv(R){
    <td class="c">${nf(R.inventory[i].purchased,3)}</td><td class="c">${nf(R.inventory[i].consumed,3)}</td>${inp('inventory',i,'waste',r.waste,'n')}<td class="c ${cls(R.inventory[i].balance)}">${nf(R.inventory[i].balance,3)}</td>
    ${R.inventory[i].auto?`<td class="c" title="متوسط تلقائي من فواتير الشراء — سعر أول المدة ${nf(R.inventory[i].baseAvg,4)}">${nf(R.inventory[i].avgEff,4)} <span class="tag inv">تلقائي</span></td>`:inp('inventory',i,'avg',r.avg,'n')}<td class="c">${nf(R.inventory[i].value)}</td>${xbtn('inventory',i)}</tr>`:'').join('');
   return `${search()}
-  <div class="tools"><button class="btn" onclick="addRow('inventory',{code:'',name:'مادة جديدة',cat:'',unit:'كيلو',open:0,avg:0,waste:0})">➕ إضافة مادة</button><span class="ma-note">لقطة مخزون آخر الشهر:</span><input id="invSnapDate" style="width:118px" value="${esc(today())}" title="تاريخ اللقطة (يوم/شهر/سنة)"><button class="btn sec" onclick="invPush()">💾 حفظ مخزون آخر الشهر</button></div>
+  <div class="tools"><button class="btn" onclick="addRow('inventory',{code:'',name:'مادة جديدة',cat:'',unit:'كيلو',open:0,avg:0,waste:0})">➕ إضافة مادة</button><span class="ma-note">لقطة مخزون آخر الشهر:</span><input id="invSnapDate" style="width:118px" value="${esc(INV_SNAP_DT||today())}" title="تاريخ اللقطة (يوم/شهر/سنة)" onchange="INV_SNAP_DT=this.value"><button class="btn sec" onclick="invPush()">💾 حفظ مخزون آخر الشهر</button></div>
   ${avgLogPanel()}
   <div class="wrap"><table><thead><tr><th>الكود</th><th>اسم المادة</th><th>الفئة</th><th>الوحدة</th><th>كمية أول المدة</th><th>إجمالي المشتريات</th><th>إجمالي المستهلك</th><th>الهالك</th><th>الرصيد الحالي</th><th>متوسط سعر الشراء</th><th>قيمة المخزون</th><th></th></tr></thead><tbody>${rows}</tbody>
   <tfoot><tr><td colspan="10">إجمالي قيمة المخزون</td><td>${nf(R.tot.invValue)}</td><td></td></tr></tfoot></table></div>${invLogPanel()}`;
@@ -690,6 +690,7 @@ function stkLogPanel(){
 }
 
 // ===== أرشيف لقطات المخزون =====
+let INV_SNAP_DT='';
 function invSnapDate(){
   const el=document.getElementById('invSnapDate');
   const v=el&&el.value?String(el.value).trim():'';
@@ -716,6 +717,7 @@ function invPush(){
     const i2=S.invLog.findIndex(e=>String(e.iso||(dnum(e.date)!=null?isoOf(dnum(e.date)):''))===d.iso);
     if(i2>=0)S.invLog[i2]=rec;else S.invLog.push(rec);
     S.invLog.sort((a,b)=>String(a.iso).localeCompare(String(b.iso)));
+    INV_SNAP_DT=d.date;
     save();render();uiMsg('تم حفظ لقطة المخزون في الأرشيف');
   });
 }
@@ -963,7 +965,7 @@ boot();
 <script>
 /* build freshness check: reloads once when a newer build is published */
 (function(){
-  var BUILD='20261210-0915', lastAct=0, lastCheck=0, tries=0;
+  var BUILD='20261210-0922', lastAct=0, lastCheck=0, tries=0;
   function mark(){lastAct=Date.now();}
   document.addEventListener('input',mark,true);
   document.addEventListener('change',mark,true);
