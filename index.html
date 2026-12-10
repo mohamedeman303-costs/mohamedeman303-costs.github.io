@@ -779,13 +779,16 @@ function ma(R){
   const tUnexp=all.reduce((a,c)=>a+(c.unexplained||0),0);
   const notes=[];
   all.forEach(c=>{
-    const ns=[];
-    if(!c.closed&&c.salesMan&&Math.abs(c.sales-c.itemSales)>0.5)ns.push('المبيعات اليدوية ('+nf(c.sales)+') مختلفة عن مجموع مبيعات الأصناف المسجلة ('+nf(c.itemSales)+') بفرق '+nf(c.sales-c.itemSales));
-    if(c.actual==null)ns.push('مفيش تكلفة فعلية: محتاج مخزون أول وآخر الشهر (جرد مؤرشف أو إدخال يدوي) أو تدخل التكلفة الفعلية مباشرة');
-    if(!c.closed&&!c.wasteMan&&c.autoWaste>0)ns.push('الهالك متجمع من حقل الهالك في صفحة المخزون، وهو غير مؤرخ بالشهور، فنفس الرقم ظاهر في كل شهر — عدّله يدوي لو عندك تفصيل شهري');
-    if(c.closed)ns.push('مقفول ومحفوظ بأرقامه');
-    if(ns.length)notes.push('<b>'+maLabel(c.mk)+':</b> '+ns.map(esc).join(' — '));
+    if(!c.closed&&c.salesMan&&Math.abs(c.sales-c.itemSales)>0.5)
+      notes.push('<b>'+maLabel(c.mk)+':</b> المبيعات اليدوية ('+nf(c.sales)+') مختلفة عن مجموع مبيعات الأصناف المسجلة ('+nf(c.itemSales)+') بفرق '+nf(c.sales-c.itemSales));
   });
+  const missing=all.filter(c=>!c.closed&&c.actual==null).map(c=>c.label);
+  if(missing.length)notes.push('<b>ناقص تكلفة فعلية:</b> '+missing.map(esc).join('، ')+' — محتاج مخزون أول وآخر الشهر (جرد مؤرشف أو إدخال يدوي)، أو تدخل التكلفة الفعلية مباشرة.');
+  const closedM=all.filter(c=>c.closed).map(c=>c.label);
+  if(closedM.length)notes.push('<b>شهور مقفولة ومحفوظة بأرقامها:</b> '+closedM.map(esc).join('، '));
+  if(all.some(c=>!c.wasteMan&&c.autoWaste>0))notes.push('الهالك متجمع من حقل الهالك في صفحة المخزون، وهو غير مؤرخ بالشهور، فنفس الرقم بيظهر في كل شهر — عدّله يدوي لو عندك تفصيل شهري.');
+  const noData=!all.some(c=>c.sales>0)&&!all.some(c=>c.openInv!=null||c.closeInv!=null);
+  if(noData)notes.unshift('<b>لسه مفيش بيانات:</b> احفظ جرد في صفحة الجرد الفعلي، واكتب مبيعات كل شهر واستقطاعات التطبيقات فوق، والباقي بيتحسب لوحده.');
   const hdr=cols.map(c=>`<th>${c.label} 2026</th>`).join('');
   return `<div class="cards">
   <div class="card">إجمالي المبيعات (5 شهور)<b>${nf(tSales)}</b></div>
@@ -888,7 +891,7 @@ boot();
 <script>
 /* build freshness check: reloads once when a newer build is published */
 (function(){
-  var BUILD='20261210-0856', lastAct=0, lastCheck=0, tries=0;
+  var BUILD='20261210-0902', lastAct=0, lastCheck=0, tries=0;
   function mark(){lastAct=Date.now();}
   document.addEventListener('input',mark,true);
   document.addEventListener('change',mark,true);
