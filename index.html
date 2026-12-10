@@ -231,7 +231,7 @@ const SUPA_URL='https://fhhcarbxrdwoyakruocf.supabase.co', SUPA_KEY='sb_publisha
 let sb=supabase.createClient(SUPA_URL,SUPA_KEY);
 let user=null, saveTimer=null;
 let S=loadLocal();let tab='dash';let q='';
-function norm(x){if(!x)return x;(x.inventory||[]).forEach(i=>{if(i.waste==null)i.waste=0});x.payroll=x.payroll||[];x.supOpen=x.supOpen||[];x.supRows=x.supRows||[];x.fixed=x.fixed||[];x.purchases=x.purchases||[];x.purchases.forEach(p=>{if(!p.lid)p.lid=newLid()});x.avgLog=x.avgLog||[];x.stk=x.stk||{date:'',counts:{}};x.stk.counts=x.stk.counts||{};x.stkLog=x.stkLog||[];x.ma=x.ma||{months:{}};return x;}
+function norm(x){if(!x)return x;(x.inventory||[]).forEach(i=>{if(i.waste==null)i.waste=0});x.payroll=x.payroll||[];x.supOpen=x.supOpen||[];x.supRows=x.supRows||[];x.fixed=x.fixed||[];x.purchases=x.purchases||[];x.purchases.forEach(p=>{if(!p.lid)p.lid=newLid()});x.avgLog=x.avgLog||[];x.stk=x.stk||{date:'',counts:{}};x.stk.counts=x.stk.counts||{};x.stkLog=x.stkLog||[];x.invLog=x.invLog||[];x.ma=x.ma||{months:{}};return x;}
 function loadLocal(){try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.inventory)return norm(x);}catch(e){}return norm(JSON.parse(JSON.stringify(SEED)));}
 function save(){localStorage.setItem(KEY,JSON.stringify(S));syncCloud();}
 function setSync(t){const e=document.getElementById('syncst');if(e)e.textContent=t;}
@@ -522,10 +522,10 @@ function inv(R){
    <td class="c">${nf(R.inventory[i].purchased,3)}</td><td class="c">${nf(R.inventory[i].consumed,3)}</td>${inp('inventory',i,'waste',r.waste,'n')}<td class="c ${cls(R.inventory[i].balance)}">${nf(R.inventory[i].balance,3)}</td>
    ${R.inventory[i].auto?`<td class="c" title="متوسط تلقائي من فواتير الشراء — سعر أول المدة ${nf(R.inventory[i].baseAvg,4)}">${nf(R.inventory[i].avgEff,4)} <span class="tag inv">تلقائي</span></td>`:inp('inventory',i,'avg',r.avg,'n')}<td class="c">${nf(R.inventory[i].value)}</td>${xbtn('inventory',i)}</tr>`:'').join('');
   return `${search()}
-  <div class="tools"><button class="btn" onclick="addRow('inventory',{code:'',name:'مادة جديدة',cat:'',unit:'كيلو',open:0,avg:0,waste:0})">➕ إضافة مادة</button></div>
+  <div class="tools"><button class="btn" onclick="addRow('inventory',{code:'',name:'مادة جديدة',cat:'',unit:'كيلو',open:0,avg:0,waste:0})">➕ إضافة مادة</button><span class="ma-note">لقطة مخزون آخر الشهر:</span><input id="invSnapDate" style="width:118px" value="${esc(today())}" title="تاريخ اللقطة (يوم/شهر/سنة)"><button class="btn sec" onclick="invPush()">💾 حفظ مخزون آخر الشهر</button></div>
   ${avgLogPanel()}
   <div class="wrap"><table><thead><tr><th>الكود</th><th>اسم المادة</th><th>الفئة</th><th>الوحدة</th><th>كمية أول المدة</th><th>إجمالي المشتريات</th><th>إجمالي المستهلك</th><th>الهالك</th><th>الرصيد الحالي</th><th>متوسط سعر الشراء</th><th>قيمة المخزون</th><th></th></tr></thead><tbody>${rows}</tbody>
-  <tfoot><tr><td colspan="10">إجمالي قيمة المخزون</td><td>${nf(R.tot.invValue)}</td><td></td></tr></tfoot></table></div>`;
+  <tfoot><tr><td colspan="10">إجمالي قيمة المخزون</td><td>${nf(R.tot.invValue)}</td><td></td></tr></tfoot></table></div>${invLogPanel()}`;
 }
 function recipe(R){
   const prods=[...new Set(S.recipe.map(r=>r.product))];
@@ -689,6 +689,46 @@ function stkLogPanel(){
   return `<h3>الجردات السابقة</h3><div class="wrap"><table><thead><tr><th>تاريخ الجرد</th><th>قيمة الجرد (SAR)</th><th>عدد الأصناف</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
+// ===== أرشيف لقطات المخزون =====
+function invSnapDate(){
+  const el=document.getElementById('invSnapDate');
+  const v=el&&el.value?String(el.value).trim():'';
+  const dn=dnum(v);
+  return dn!=null?{date:v,iso:isoOf(dn)}:{date:today(),iso:isoOf(dnum(today()))};
+}
+function invPush(){
+  const R=calc(S);
+  const d=invSnapDate();
+  const counts={};let val=0,cnt=0;
+  S.inventory.forEach((r,i)=>{
+    if(!String(r.name||'').trim())return;
+    const k=K(r.name);
+    const q=N(R.inventory[i].balance),a=N(R.inventory[i].avgEff);
+    const v=Math.round(q*a*100)/100;
+    counts[k]={name:r.name,unit:r.unit||'',qty:Math.round(q*1e6)/1e6,avg:Math.round(a*1e6)/1e6,val:v};
+    val+=v;cnt++;
+  });
+  if(!cnt){uiMsg('مفيش مواد في صفحة المخزون');return;}
+  val=Math.round(val*100)/100;
+  uiAsk('حفظ لقطة مخزون بتاريخ '+d.date+'؟ قيمة المخزون الحالية '+nf(val)+' لـ '+cnt+' مادة. لو فيه لقطة بنفس التاريخ هتتستبدل.',()=>{
+    S.invLog=S.invLog||[];
+    const rec={date:d.date,iso:d.iso,value:val,items:cnt,counts:counts,ts:new Date().toISOString()};
+    const i2=S.invLog.findIndex(e=>String(e.iso||(dnum(e.date)!=null?isoOf(dnum(e.date)):''))===d.iso);
+    if(i2>=0)S.invLog[i2]=rec;else S.invLog.push(rec);
+    S.invLog.sort((a,b)=>String(a.iso).localeCompare(String(b.iso)));
+    save();render();uiMsg('تم حفظ لقطة المخزون في الأرشيف');
+  });
+}
+function invDel(i){
+  uiAsk('حذف لقطة المخزون المؤرشفة دي؟ (مش بتأثر على أي بيانات مخزون)',()=>{S.invLog.splice(i,1);save();render();});
+}
+function invLogPanel(){
+  const L=S.invLog||[];
+  if(!L.length)return '<div class="note">لسه مفيش لقطات مخزون محفوظة. دوس «حفظ مخزون آخر الشهر» في آخر كل شهر، والتحليل الشهري هيقرأ منها مخزون أول وآخر الشهر.</div>';
+  const rows=L.map((e,j)=>'<tr><td class="c">'+esc(e.date)+'</td><td class="c">'+nf(e.value)+'</td><td class="c">'+(e.items||Object.keys(e.counts||{}).length)+'</td><td class="x"><button class="btn red" style="padding:2px 8px" onclick="invDel('+j+')">✕</button></td></tr>').reverse().join('');
+  return '<h3>لقطات المخزون السابقة</h3><div class="wrap"><table><thead><tr><th>تاريخ اللقطة</th><th>قيمة المخزون (SAR)</th><th>عدد المواد</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+}
+
 // ===== التحليل الشهري =====
 const MA_MONTHS=[['2026-01','يناير'],['2026-02','فبراير'],['2026-03','مارس'],['2026-04','أبريل'],['2026-05','مايو']];
 function maLabel(mk){const f=MA_MONTHS.filter(x=>x[0]===mk)[0];return f?f[1]+' 2026':mk;}
@@ -707,7 +747,7 @@ function maSet(mk,f,v){
 function maRange(mk){const y=+mk.slice(0,4),mo=+mk.slice(5,7);const last=new Date(y,mo,0).getDate();return {start:mk+'-01',end:mk+'-'+String(last).padStart(2,'0')};}
 function maLastStk(pred){
   let best=null;
-  (S.stkLog||[]).forEach(e=>{const n=dnum(e.date);if(n==null)return;const iso=isoOf(n);if(pred(iso)&&(!best||iso>=best.iso))best={iso:iso,value:N(e.value),date:e.date};});
+  (S.invLog||[]).forEach(e=>{const n=dnum(e.date);if(n==null)return;const iso=e.iso||isoOf(n);if(pred(iso)&&(!best||iso>=best.iso))best={iso:iso,value:N(e.value),date:e.date};});
   return best;
 }
 function maCompute(R){
@@ -734,17 +774,20 @@ function maCompute(R){
     const openInv=aBef?aBef.value:prev;
     const sales=manSales!=null?manSales:itemSales;
     const apps=N(m.apps);
-    const autoOther=N(R.tot.fixedMonthly);
-    const other=manOther!=null?manOther:autoOther;
+    const fixedAuto=N(R.tot.fixedLines);
+    const payAuto=N(R.tot.payNet);
+    const otherMan=manOther!=null?manOther:0;
+    const other=fixedAuto+payAuto+otherMan;
     const actual=manAct!=null?manAct:((openInv!=null&&closeInv!=null)?openInv+purch-closeInv:null);
     const pct=(a,b)=>(b>0&&a!=null)?a/b:null;
     const diff=(actual!=null)?actual-theo:null;
     const profit=(actual!=null)?sales-actual-apps-other:null;
     const unexplained=(diff!=null)?diff-waste:null;
     const rec={mk:mk,label:label,openInv:openInv,closeInv:closeInv,purch:purch,actual:actual,actualMan:manAct!=null,
-      openSrc:aBef?('جرد '+aBef.date):(prev!=null?'مرحّل من الشهر السابق':''),
-      closeSrc:manClose!=null?'يدوي':(aIn?('جرد '+aIn.date):''),
-      sales:sales,salesMan:manSales!=null,itemSales:itemSales,apps:apps,other:other,otherMan:manOther!=null,autoOther:autoOther,
+      openSrc:aBef?('لقطة '+aBef.date):(prev!=null?'مرحّل من الشهر السابق':''),
+      closeSrc:manClose!=null?'يدوي':(aIn?('لقطة '+aIn.date):''),
+      sales:sales,salesMan:manSales!=null,itemSales:itemSales,apps:apps,
+      fixedAuto:fixedAuto,payAuto:payAuto,otherMan:otherMan,otherManSet:manOther!=null,other:other,
       waste:waste,wasteMan:manWaste!=null,autoWaste:autoWaste,
       theo:theo,diff:diff,profit:profit,lines:lines,
       pctActual:pct(actual,sales),pctTheo:pct(theo,sales),pctDiff:pct(diff,sales),pctProfit:pct(profit,sales),
@@ -764,7 +807,7 @@ function maClose(mk){
     const R=calc(S);
     const c=maCompute(R).filter(x=>x.mk===mk)[0];
     m.snap={openInv:c.openInv,closeInv:c.closeInv,purch:c.purch,actual:c.actual,actualMan:c.actualMan,openSrc:c.openSrc,closeSrc:c.closeSrc,
-      sales:c.sales,salesMan:c.salesMan,itemSales:c.itemSales,apps:c.apps,other:c.other,otherMan:c.otherMan,autoOther:c.autoOther,
+      sales:c.sales,salesMan:c.salesMan,itemSales:c.itemSales,apps:c.apps,fixedAuto:c.fixedAuto,payAuto:c.payAuto,otherMan:c.otherMan,otherManSet:c.otherManSet,other:c.other,
       waste:c.waste,wasteMan:c.wasteMan,autoWaste:c.autoWaste,
       theo:c.theo,diff:c.diff,profit:c.profit,lines:c.lines,
       pctActual:c.pctActual,pctTheo:c.pctTheo,pctDiff:c.pctDiff,pctProfit:c.pctProfit,
@@ -806,12 +849,12 @@ function ma(R){
       notes.push('<b>'+maLabel(c.mk)+':</b> المبيعات اليدوية ('+nf(c.sales)+') مختلفة عن مجموع مبيعات الأصناف المسجلة ('+nf(c.itemSales)+') بفرق '+nf(c.sales-c.itemSales));
   });
   const missing=all.filter(c=>!c.closed&&c.actual==null).map(c=>c.label);
-  if(missing.length)notes.push('<b>ناقص تكلفة فعلية:</b> '+missing.map(esc).join('، ')+' — محتاج مخزون أول وآخر الشهر (جرد مؤرشف أو إدخال يدوي)، أو تدخل المستهلك الفعلي مباشرة.');
+  if(missing.length)notes.push('<b>ناقص تكلفة فعلية:</b> '+missing.map(esc).join('، ')+' — محتاج مخزون أول وآخر الشهر (لقطة مخزون من صفحة المخزون أو إدخال يدوي)، أو تدخل المستهلك الفعلي مباشرة.');
   const closedM=all.filter(c=>c.closed).map(c=>c.label);
   if(closedM.length)notes.push('<b>شهور مقفولة ومحفوظة بأرقامها:</b> '+closedM.map(esc).join('، '));
   if(all.some(c=>!c.wasteMan&&c.autoWaste>0))notes.push('الهالك متجمع من حقل الهالك في صفحة المخزون، وهو غير مؤرخ بالشهور، فنفس الرقم بيظهر في كل شهر — عدّله يدوي لو عندك تفصيل شهري.');
   const noData=!all.some(c=>c.sales>0)&&!all.some(c=>c.openInv!=null||c.closeInv!=null);
-  if(noData)notes.unshift('<b>لسه مفيش بيانات:</b> احفظ جرد في صفحة الجرد الفعلي، واكتب مبيعات كل شهر واستقطاعات التطبيقات، والباقي بيتحسب لوحده.');
+  if(noData)notes.unshift('<b>لسه مفيش بيانات:</b> احفظ لقطة مخزون من صفحة المخزون (زرار «حفظ مخزون آخر الشهر»)، واكتب مبيعات كل شهر واستقطاعات التطبيقات، والباقي بيتحسب لوحده.');
   const hdr=cols.map(c=>`<th>${c.label} 2026</th>`).join('');
   return `<div class="cards">
   <div class="card">إجمالي المبيعات (5 شهور)<b>${nf(tSales)}</b></div>
@@ -824,7 +867,10 @@ function ma(R){
   ${grp('المبيعات')}
   ${row('إجمالي المبيعات',c=>editable(c,'sales',money(c.sales),c.salesMan?'':'auto'))}
   ${row('استقطاعات التطبيقات',c=>editable(c,'apps',money(c.apps),'exp'))}
-  ${row('المصروفات الأخرى',c=>editable(c,'other',money(c.other),'exp'+(c.otherMan?'':' auto')))}
+  ${row('الثوابت',c=>plain(money(c.fixedAuto),'exp auto'))}
+  ${row('الرواتب',c=>plain(money(c.payAuto),'exp auto'))}
+  ${row('مصاريف أخرى',c=>editable(c,'other',money(c.otherMan),'exp'))}
+  ${row('إجمالي المصروفات',c=>plain(`<span>${money(c.other)}</span>`,'exp'),{tot:true})}
   ${grp('المخزون')}
   ${row('مخزون أول الشهر',c=>plain(money(c.openInv)))}
   ${row('مشتريات الشهر',c=>plain(money(c.purch)))}
@@ -917,7 +963,7 @@ boot();
 <script>
 /* build freshness check: reloads once when a newer build is published */
 (function(){
-  var BUILD='20261210-0909', lastAct=0, lastCheck=0, tries=0;
+  var BUILD='20261210-0915', lastAct=0, lastCheck=0, tries=0;
   function mark(){lastAct=Date.now();}
   document.addEventListener('input',mark,true);
   document.addEventListener('change',mark,true);
