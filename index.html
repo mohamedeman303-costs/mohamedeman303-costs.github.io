@@ -49,6 +49,14 @@ tr.sysrow td{background:var(--cell)}
 .tag.ops{background:var(--tagops-bg);color:var(--tagops-tx)}
 .sub{color:var(--muted);font-size:12px}
 
+.ma-tbl{table-layout:auto}.ma-tbl th,.ma-tbl td{white-space:nowrap}
+.ma-lbl{text-align:right;font-weight:700;background:var(--cell);padding:6px 10px;font-size:13px}
+.ma-v{text-align:center;padding:2px 6px;font-variant-numeric:tabular-nums;font-size:13px}
+.ma-v.b{font-weight:700}
+.ma-in{width:100%;min-width:92px;text-align:center;border:1px solid var(--line)!important;background:var(--inputbg)!important;border-radius:5px;padding:4px;font:inherit;margin-top:2px}
+.ma-tag{display:block;text-align:center;font-size:11px;color:var(--muted);margin-top:2px;white-space:normal}
+.ma-tbl tr.ma-sep td{border-top:2px solid var(--line)}
+
 /* print / PDF export */
 @media print{html[data-theme="dark"]{--bg:#fff;--card:#fff;--txt:#000;--muted:#333;--pri:#1f4e79;--ok:#2e7d32;--bad:#c62828;--neg:#c62828;--pos:#2e7d32;--line:#999;--line2:#999;--cell:#f1f6fc;--inputbg:#fff;--foot:#e8f0fa;--accent:#1f4e79;--note-bg:#fff;--note-bd:#999;--warn-bg:#fff;--stk-bg:#fff;--taginv-bg:#fff;--taginv-tx:#000;--tagops-bg:#fff;--tagops-tx:#000;color-scheme:light}.imp{display:none}
   body[data-psupp] .supsec{display:none}
@@ -208,7 +216,7 @@ const SUPA_URL='https://fhhcarbxrdwoyakruocf.supabase.co', SUPA_KEY='sb_publisha
 let sb=supabase.createClient(SUPA_URL,SUPA_KEY);
 let user=null, saveTimer=null;
 let S=loadLocal();let tab='dash';let q='';
-function norm(x){if(!x)return x;(x.inventory||[]).forEach(i=>{if(i.waste==null)i.waste=0});x.payroll=x.payroll||[];x.supOpen=x.supOpen||[];x.supRows=x.supRows||[];x.fixed=x.fixed||[];x.purchases=x.purchases||[];x.purchases.forEach(p=>{if(!p.lid)p.lid=newLid()});x.avgLog=x.avgLog||[];x.stk=x.stk||{date:'',counts:{}};x.stk.counts=x.stk.counts||{};return x;}
+function norm(x){if(!x)return x;(x.inventory||[]).forEach(i=>{if(i.waste==null)i.waste=0});x.payroll=x.payroll||[];x.supOpen=x.supOpen||[];x.supRows=x.supRows||[];x.fixed=x.fixed||[];x.purchases=x.purchases||[];x.purchases.forEach(p=>{if(!p.lid)p.lid=newLid()});x.avgLog=x.avgLog||[];x.stk=x.stk||{date:'',counts:{}};x.stk.counts=x.stk.counts||{};x.stkLog=x.stkLog||[];x.ma=x.ma||{months:{}};return x;}
 function loadLocal(){try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.inventory)return norm(x);}catch(e){}return norm(JSON.parse(JSON.stringify(SEED)));}
 function save(){localStorage.setItem(KEY,JSON.stringify(S));syncCloud();}
 function setSync(t){const e=document.getElementById('syncst');if(e)e.textContent=t;}
@@ -299,7 +307,7 @@ async function boot(){
   if(data&&data.session){user=data.session.user;await enterApp();}
   else{document.getElementById('loginOv').style.display='flex';}
 }
-const TABS=[['dash','📊 الملخص'],['sales','🧾 المبيعات'],['purch','🛒 المشتريات'],['inv','🏪 المخزون'],['stk','📋 الجرد الفعلي'],['recipe','📖 الريسيبي'],['menu','🍽️ المنيو'],['pay','💵 الرواتب'],['fix','📌 الثوابت'],['supp','🤝 الموردين']];
+const TABS=[['dash','📊 الملخص'],['sales','🧾 المبيعات'],['purch','🛒 المشتريات'],['inv','🏪 المخزون'],['stk','📋 الجرد الفعلي'],['ma','📈 التحليل الشهري'],['recipe','📖 الريسيبي'],['menu','🍽️ المنيو'],['pay','💵 الرواتب'],['fix','📌 الثوابت'],['supp','🤝 الموردين']];
 const nf=(x,d=2)=>x==null||x===''?'':Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
 const cls=x=>x<0?'neg':'';
@@ -380,7 +388,7 @@ function render(keep,isSearch){
   const y=document.querySelector('.wrap')?document.querySelector('.wrap').scrollTop:0;
   const ae=document.activeElement;const aeInfo=isSearch&&ae&&ae.type==='search'?ae.selectionStart:null;
   document.getElementById('nav').innerHTML=TABS.map(([k,l])=>`<button class="${k===tab?'on':''}" onclick="tab='${k}';q='';render()">${l}</button>`).join('');
-  const V={dash,sales,purch,inv,stk,recipe,menu,pay,fix,supp}[tab];
+  const V={dash,sales,purch,inv,stk,ma,recipe,menu,pay,fix,supp}[tab];
   document.getElementById('main').innerHTML=V(R);
   if(keep){const w=document.querySelector('.wrap');if(w)w.scrollTop=y;}
   if(aeInfo!=null){const s=document.querySelector('input[type=search]');s.focus();s.setSelectionRange(aeInfo,aeInfo);}
@@ -624,9 +632,190 @@ function applyStk(){
   if(!keys.length){uiMsg('مفيش كميات فعلية مدخلة');return;}
   const R=calc(S);
   uiAsk('اعتماد الجرد: هيتعدل رصيد أول المدة لـ '+keys.length+' صنف بحيث رصيد النظام يطابق الكمية الفعلية. متأكد؟',()=>{
+  stkPush();
   S.inventory.forEach((r,i)=>{const k=K(r.name);if(C[k]!==''&&C[k]!=null){const diff=N(C[k])-R.inventory[i].balance;r.open=Math.round((N(r.open)+diff)*1e6)/1e6;}});
   S.stk.counts={};S.stk.date='';save();render();});
 }
+// ===== أرشيف الجرد الفعلي =====
+function stkPush(){
+  const C=S.stk.counts||{};
+  const keys=Object.keys(C).filter(k=>C[k]!==''&&C[k]!=null);
+  if(!keys.length)return false;
+  const R=calc(S);
+  let val=0;
+  S.inventory.forEach((r,i)=>{const k=K(r.name);if(C[k]===''||C[k]==null)return;val+=N(C[k])*N(R.inventory[i].avgEff);});
+  const date=S.stk.date||today();
+  const dn=dnum(date);
+  const iso=dn!=null?isoOf(dn):isoOf(dnum(today()));
+  const counts={};keys.forEach(k=>counts[k]=N(C[k]));
+  S.stkLog=S.stkLog||[];
+  const rec={date:date,iso:iso,value:Math.round(val*100)/100,counts:counts,items:keys.length,ts:new Date().toISOString()};
+  const i2=S.stkLog.findIndex(e=>e.iso===iso);
+  if(i2>=0)S.stkLog[i2]=rec;else S.stkLog.push(rec);
+  S.stkLog.sort((a,b)=>String(a.iso).localeCompare(String(b.iso)));
+  return true;
+}
+function stkArchive(){
+  const C=S.stk.counts||{};
+  const keys=Object.keys(C).filter(k=>C[k]!==''&&C[k]!=null);
+  if(!keys.length){uiMsg('مفيش كميات فعلية مدخلة');return;}
+  const date=S.stk.date||today();
+  uiAsk('حفظ الجرد بتاريخ '+date+' في الأرشيف؟ (الكميات الحالية هتفضل زي ما هي)',()=>{
+    if(stkPush()){save();render();uiMsg('تم حفظ الجرد في الأرشيف');}
+  });
+}
+function stkDel(i){
+  uiAsk('حذف الجرد المؤرشف ده؟',()=>{S.stkLog.splice(i,1);save();render();});
+}
+function stkLogPanel(){
+  const L=S.stkLog||[];
+  if(!L.length)return '<div class="note">لسه مفيش جردات محفوظة. دوس «حفظ الجرد في الأرشيف» بعد ما تدخل الكميات، والتحليل الشهري هيقرأ منها مخزون أول وآخر الشهر.</div>';
+  const rows=L.map((e,j)=>`<tr><td class="c">${esc(e.date)}</td><td class="c">${nf(e.value)}</td><td class="c">${e.items||Object.keys(e.counts||{}).length}</td><td class="x"><button class="btn red" style="padding:2px 8px" onclick="stkDel(${j})">✕</button></td></tr>`).reverse().join('');
+  return `<h3>الجردات السابقة</h3><div class="wrap"><table><thead><tr><th>تاريخ الجرد</th><th>قيمة الجرد (SAR)</th><th>عدد الأصناف</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+// ===== التحليل الشهري =====
+const MA_MONTHS=[['2026-01','يناير'],['2026-02','فبراير'],['2026-03','مارس'],['2026-04','أبريل'],['2026-05','مايو']];
+function maLabel(mk){const f=MA_MONTHS.filter(x=>x[0]===mk)[0];return f?f[1]+' 2026':mk;}
+function maGet(mk){
+  S.ma=S.ma||{};S.ma.months=S.ma.months||{};
+  if(!S.ma.months[mk])S.ma.months[mk]={sales:'',apps:'',other:'',closeInv:'',actual:'',waste:'',closed:false,snap:null};
+  const m=S.ma.months[mk];
+  ['sales','apps','other','closeInv','actual','waste'].forEach(f=>{if(m[f]==null)m[f]='';});
+  return m;
+}
+function maSet(mk,f,v){
+  const m=maGet(mk);
+  if(m.closed){uiMsg('الشهر مقفول. افتحه الأول لو عايز تعدل.');render();return;}
+  m[f]=v;save();render(true);
+}
+function maRange(mk){const y=+mk.slice(0,4),mo=+mk.slice(5,7);const last=new Date(y,mo,0).getDate();return {start:mk+'-01',end:mk+'-'+String(last).padStart(2,'0')};}
+function maLastStk(pred){
+  let best=null;
+  (S.stkLog||[]).forEach(e=>{const n=dnum(e.date);if(n==null)return;const iso=isoOf(n);if(pred(iso)&&(!best||iso>=best.iso))best={iso:iso,value:N(e.value),date:e.date};});
+  return best;
+}
+function maCompute(R){
+  const prodCost={};
+  S.recipe.forEach((r,i)=>{prodCost[K(r.product)]=(prodCost[K(r.product)]||0)+R.recipe[i].cost;});
+  let autoWaste=0;
+  S.inventory.forEach((r,i)=>{autoWaste+=N(r.waste)*N(R.inventory[i].avgEff);});
+  const out=[];let prev=null;
+  MA_MONTHS.forEach(([mk,label])=>{
+    const m=maGet(mk),rg=maRange(mk);
+    let purch=0;
+    S.purchases.forEach((r,i)=>{const n=dnum(r.date);if(n==null)return;const iso=isoOf(n);if(iso<rg.start||iso>rg.end)return;const t=R.purchases[i]?R.purchases[i].total:null;if(t!=null)purch+=t;});
+    let itemSales=0,theo=0,lines=0;
+    S.sales.forEach((r,i)=>{const n=dnum(r.date);if(n==null)return;const iso=isoOf(n);if(iso<rg.start||iso>rg.end)return;const q=N(r.qty);const x=R.sales[i];if(x&&x.price!=null){itemSales+=q*x.price;lines++;}if(r.product)theo+=q*(prodCost[K(r.product)]||0);});
+    const aIn=maLastStk(iso=>iso>=rg.start&&iso<=rg.end);
+    const aBef=maLastStk(iso=>iso<rg.start);
+    const manClose=(m.closeInv===''||m.closeInv==null)?null:N(m.closeInv);
+    const manAct=(m.actual===''||m.actual==null)?null:N(m.actual);
+    const manSales=(m.sales===''||m.sales==null)?null:N(m.sales);
+    const manOther=(m.other===''||m.other==null)?null:N(m.other);
+    const manWaste=(m.waste===''||m.waste==null)?null:N(m.waste);
+    const waste=manWaste!=null?manWaste:autoWaste;
+    const closeInv=manClose!=null?manClose:(aIn?aIn.value:null);
+    const openInv=aBef?aBef.value:prev;
+    const sales=manSales!=null?manSales:itemSales;
+    const apps=N(m.apps);
+    const autoOther=N(R.tot.fixedMonthly);
+    const other=manOther!=null?manOther:autoOther;
+    const actual=manAct!=null?manAct:((openInv!=null&&closeInv!=null)?openInv+purch-closeInv:null);
+    const pct=(a,b)=>(b>0&&a!=null)?a/b:null;
+    const diff=(actual!=null)?actual-theo:null;
+    const profit=(actual!=null)?sales-actual-apps-other:null;
+    const unexplained=(diff!=null)?diff-waste:null;
+    const rec={mk:mk,label:label,openInv:openInv,closeInv:closeInv,purch:purch,actual:actual,actualMan:manAct!=null,
+      openSrc:aBef?('جرد '+aBef.date):(prev!=null?'مرحّل من الشهر السابق':''),
+      closeSrc:manClose!=null?'يدوي':(aIn?('جرد '+aIn.date):''),
+      sales:sales,salesMan:manSales!=null,itemSales:itemSales,apps:apps,other:other,otherMan:manOther!=null,autoOther:autoOther,
+      waste:waste,wasteMan:manWaste!=null,autoWaste:autoWaste,
+      theo:theo,diff:diff,profit:profit,lines:lines,
+      pctActual:pct(actual,sales),pctTheo:pct(theo,sales),pctDiff:pct(diff,sales),pctProfit:pct(profit,sales),
+      unexplained:unexplained,pctWaste:pct(waste,sales),pctUnexp:pct(unexplained,sales),
+      raw:{sales:m.sales,apps:m.apps,other:m.other,closeInv:m.closeInv,actual:m.actual,waste:m.waste},
+      closed:!!m.closed,snap:m.snap};
+    if(m.closed&&m.snap){Object.assign(rec,m.snap);rec.closed=true;rec.mk=mk;rec.label=label;}
+    out.push(rec);
+    prev=rec.closeInv;
+  });
+  return out;
+}
+function maClose(mk){
+  const m=maGet(mk);
+  if(m.closed){uiMsg('الشهر مقفول بالفعل');return;}
+  uiAsk('إقفال '+maLabel(mk)+'؟ الأرقام هتتخزن زي ما هي، وأي تعديل بعده لازم تفتح الشهر تاني.',()=>{
+    const R=calc(S);
+    const c=maCompute(R).filter(x=>x.mk===mk)[0];
+    m.snap={openInv:c.openInv,closeInv:c.closeInv,purch:c.purch,actual:c.actual,actualMan:c.actualMan,openSrc:c.openSrc,closeSrc:c.closeSrc,
+      sales:c.sales,salesMan:c.salesMan,itemSales:c.itemSales,apps:c.apps,other:c.other,otherMan:c.otherMan,autoOther:c.autoOther,
+      waste:c.waste,wasteMan:c.wasteMan,autoWaste:c.autoWaste,
+      theo:c.theo,diff:c.diff,profit:c.profit,lines:c.lines,
+      pctActual:c.pctActual,pctTheo:c.pctTheo,pctDiff:c.pctDiff,pctProfit:c.pctProfit,
+      unexplained:c.unexplained,pctWaste:c.pctWaste,pctUnexp:c.pctUnexp,raw:c.raw,closedAt:new Date().toISOString()};
+    m.closed=true;save();render();
+  });
+}
+function maReopen(mk){
+  const m=maGet(mk);
+  uiAsk('فتح '+maLabel(mk)+' للتعديل؟ الأرقام هترجع تتحسب تلقائي من البيانات الحالية.',()=>{
+    m.closed=false;m.snap=null;save();render();
+  });
+}
+function ma(R){
+  const all=maCompute(R);
+  const cols=all.slice().reverse();
+  const n=v=>v==null?'-':nf(v);
+  const p=v=>v==null?'-':nf(v*100,1)+'%';
+  const cell=(html,cls)=>`<td class="ma-val ${cls||''}">${html}</td>`;
+  const ed=(c,f,ph)=>c.closed?'':`<input class="ma-in" type="number" step="any" placeholder="${esc(ph||'')}" value="${c.raw[f]===''||c.raw[f]==null?'':esc(c.raw[f])}" onchange="maSet('${c.mk}','${f}',this.value)">`;
+  const row=(lbl,fn,opt)=>`<tr${opt&&opt.sep?' class="ma-sep"':''}><td class="ma-lbl">${lbl}</td>${cols.map(c=>fn(c)).join('')}</tr>`;
+  const tSales=all.reduce((a,c)=>a+(c.sales||0),0);
+  const tAct=all.reduce((a,c)=>a+(c.actual||0),0);
+  const tProf=all.reduce((a,c)=>a+(c.profit||0),0);
+  const tWaste=all.reduce((a,c)=>a+(c.waste||0),0);
+  const tTheo=all.reduce((a,c)=>a+(c.theo||0),0);
+  const tUnexp=all.reduce((a,c)=>a+(c.unexplained||0),0);
+  const notes=[];
+  all.forEach(c=>{
+    const ns=[];
+    if(!c.closed&&c.salesMan&&Math.abs(c.sales-c.itemSales)>0.5)ns.push('المبيعات اليدوية ('+nf(c.sales)+') مختلفة عن مجموع مبيعات الأصناف المسجلة ('+nf(c.itemSales)+') بفرق '+nf(c.sales-c.itemSales));
+    if(c.actual==null)ns.push('مفيش تكلفة فعلية: محتاج مخزون أول وآخر الشهر (جرد مؤرشف أو إدخال يدوي) أو تدخل التكلفة الفعلية مباشرة');
+    if(!c.closed&&!c.wasteMan&&c.autoWaste>0)ns.push('الهالك متجمع من حقل الهالك في صفحة المخزون، وهو غير مؤرخ بالشهور، فنفس الرقم ظاهر في كل شهر — عدّله يدوي لو عندك تفصيل شهري');
+    if(c.closed)ns.push('مقفول ومحفوظ بأرقامه');
+    if(ns.length)notes.push('<b>'+maLabel(c.mk)+':</b> '+ns.map(esc).join(' — '));
+  });
+  const hdr=cols.map(c=>`<th>${c.label} 2026</th>`).join('');
+  return `<div class="cards">
+  <div class="card">إجمالي المبيعات (5 شهور)<b>${nf(tSales)}</b></div>
+  <div class="card">إجمالي المستهلك الفعلي<b>${nf(tAct)}</b></div>
+  <div class="card">إجمالي المستهلك النظري<b>${nf(tTheo)}</b></div>
+  <div class="card">إجمالي الهالك المسجل<b>${nf(tWaste)}</b></div>
+  <div class="card">إجمالي العجز غير المفسر<b class="${cls(tUnexp)}">${nf(tUnexp)}</b></div>
+  <div class="card">إجمالي الربح التشغيلي<b class="${cls(tProf)}">${nf(tProf)}</b></div></div>
+  <div class="wrap"><table class="ma-tbl" style="min-width:860px"><thead><tr><th class="ma-lbl">البند</th>${hdr}</tr></thead><tbody>
+  ${row('إجمالي المبيعات',c=>cell(n(c.sales)+(c.salesMan?'':'<span class="ma-tag">تلقائي من الأصناف</span>')+ed(c,'sales','يدوي')))}
+  ${row('استقطاعات التطبيقات',c=>cell(n(c.apps)+ed(c,'apps','يدوي')))}
+  ${row('المصروفات الأخرى',c=>cell(n(c.other)+(c.otherMan?'<span class="ma-tag">يدوي</span>':'<span class="ma-tag">تلقائي: ثوابت + رواتب</span>')+ed(c,'other','تلقائي '+nf(c.autoOther))))}
+  ${row('مخزون أول الشهر',c=>cell(n(c.openInv)+(c.openSrc?'<span class="ma-tag">'+esc(c.openSrc)+'</span>':'<span class="ma-tag">ناقص</span>')),{sep:true})}
+  ${row('مشتريات الشهر',c=>cell(n(c.purch)))}
+  ${row('مخزون آخر الشهر',c=>cell(n(c.closeInv)+(c.closeSrc?'<span class="ma-tag">'+esc(c.closeSrc)+'</span>':'<span class="ma-tag">ناقص</span>')+ed(c,'closeInv','يدوي')))}
+  ${row('المستهلك الفعلي (تكلفة البضاعة المباعة)',c=>cell(n(c.actual)+(c.actualMan?'<span class="ma-tag">يدوي</span>':'<span class="ma-tag">أول + مشتريات − آخر</span>')+ed(c,'actual','يدوي'),'b'),{sep:true})}
+  ${row('نسبة المستهلك الفعلي',c=>cell(p(c.pctActual)))}
+  ${row('نسبة التكلفة الفعلية',c=>cell(p(c.pctActual)))}
+  ${row('المستهلك النظري (من الريسبي)',c=>cell(n(c.theo)),{sep:true})}
+  ${row('نسبة المستهلك النظري',c=>cell(p(c.pctTheo)))}
+  ${row('الفرق (الفعلي − النظري)',c=>cell(`<span class="${cls(c.diff)}">${n(c.diff)}</span>`+(c.pctDiff!=null?'<span class="ma-tag">'+nf(c.pctDiff*100,1)+'% من المبيعات</span>':''),'b'),{sep:true})}
+  ${row('الهالك المسجل',c=>cell(n(c.waste)+(c.pctWaste!=null?'<span class="ma-tag">'+nf(c.pctWaste*100,1)+'% من المبيعات</span>':'')+(c.wasteMan?'<span class="ma-tag">يدوي</span>':'<span class="ma-tag">من حقل الهالك في المخزون</span>')+ed(c,'waste','يدوي')))}
+  ${row('العجز غير المفسر (الفعلي − النظري − الهالك)',c=>cell(`<span class="${cls(c.unexplained)}">${n(c.unexplained)}</span>`+(c.pctUnexp!=null?'<span class="ma-tag">'+nf(c.pctUnexp*100,1)+'% من المبيعات</span>':''),'b'))}
+  ${row('الربح التشغيلي',c=>cell(`<span class="${cls(c.profit)}">${n(c.profit)}</span>`,'b'),{sep:true})}
+  ${row('نسبة الربح',c=>cell(p(c.pctProfit),'b'))}
+  ${row('الحالة',c=>cell(c.closed?'<span class="tag inv">مقفول</span><button class="btn sec" style="padding:2px 8px;margin-top:4px" onclick="maReopen(\''+c.mk+'\')">فتح</button>':'<span class="tag ops">مفتوح</span><button class="btn" style="padding:2px 8px;margin-top:4px" onclick="maClose(\''+c.mk+'\')">إقفال</button>'),{sep:true})}
+  </tbody></table></div>
+  ${notes.length?'<div class="note">'+notes.join('<br>')+'</div>':''}`;
+}
+
 function stk(R){
   const C=S.stk.counts||{};
   let shortV=0,overV=0,counted=0;
@@ -646,14 +835,14 @@ function stk(R){
   <div class="tools">تاريخ الجرد: <input style="width:110px" value="${esc(S.stk.date||today())}" onchange="S.stk.date=this.value;save()">
   <button class="btn sec" onclick="fillSys()">⇪ نسخ رصيد النظام</button>
   <button class="btn" onclick="applyStk()">✔ اعتماد الفروقات وتسوية المخزون</button>
-  <button class="btn red" onclick="clearStk()">🗑 مسح الجرد</button></div>
+  <button class="btn sec" onclick="stkArchive()">💾 حفظ الجرد في الأرشيف</button><button class="btn red" onclick="clearStk()">🗑 مسح الجرد</button></div>
   <div class="cards">
   <div class="card">أصناف اتجرّدت<b>${counted} / ${S.inventory.length}</b></div>
   <div class="card">قيمة العجز (SAR)<b class="neg">${nf(shortV)}</b></div>
   <div class="card">قيمة الزيادة (SAR)<b>${nf(overV)}</b></div>
   <div class="card">صافي قيمة الفروق (SAR)<b class="${cls(overV-shortV)}">${nf(overV-shortV)}</b></div></div>
   <div class="wrap"><table><thead><tr><th>#</th><th>اسم المادة</th><th>الوحدة</th><th>رصيد النظام</th><th>الكمية الفعلية</th><th>الفرق</th><th>قيمة الفرق (SAR)</th></tr></thead><tbody>${rows}</tbody>
-  <tfoot><tr><td colspan="6">صافي قيمة الفروقات</td><td class="${cls(overV-shortV)}">${nf(overV-shortV)}</td></tr></tfoot></table></div>`;
+  <tfoot><tr><td colspan="6">صافي قيمة الفروقات</td><td class="${cls(overV-shortV)}">${nf(overV-shortV)}</td></tr></tfoot></table></div>${stkLogPanel()}`;
 }
 function isStandalone(){return (navigator.standalone===true)||(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches);}
 function openPrintFallback(){
@@ -689,7 +878,7 @@ function tryPrint(){
   setTimeout(()=>{window.removeEventListener('beforeprint',onB);if(!heard)openPrintFallback();},900);
 }
 function printTab(){
-  const names={dash:'الملخص',sales:'المبيعات',purch:'المشتريات',inv:'المخزون',stk:'الجرد الفعلي',recipe:'الريسيبي',menu:'المنيو',pay:'الرواتب',fix:'الثوابت',supp:'كشف حساب الموردين'};
+  const names={dash:'الملخص',sales:'المبيعات',purch:'المشتريات',inv:'المخزون',stk:'الجرد الفعلي',ma:'التحليل الشهري',recipe:'الريسيبي',menu:'المنيو',pay:'الرواتب',fix:'الثوابت',supp:'كشف حساب الموردين'};
   document.getElementById('ptitle').textContent='Don System — '+(names[tab]||'');
   document.getElementById('pdate').textContent='تاريخ التصدير: '+today();
   tryPrint();
@@ -699,7 +888,7 @@ boot();
 <script>
 /* build freshness check: reloads once when a newer build is published */
 (function(){
-  var BUILD='20261130-0744', lastAct=0, lastCheck=0, tries=0;
+  var BUILD='20261210-0856', lastAct=0, lastCheck=0, tries=0;
   function mark(){lastAct=Date.now();}
   document.addEventListener('input',mark,true);
   document.addEventListener('change',mark,true);
