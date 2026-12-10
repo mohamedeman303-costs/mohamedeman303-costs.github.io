@@ -49,13 +49,27 @@ tr.sysrow td{background:var(--cell)}
 .tag.ops{background:var(--tagops-bg);color:var(--tagops-tx)}
 .sub{color:var(--muted);font-size:12px}
 
-.ma-tbl{table-layout:auto}.ma-tbl th,.ma-tbl td{white-space:nowrap}
-.ma-lbl{text-align:right;font-weight:700;background:var(--cell);padding:6px 10px;font-size:13px}
-.ma-v{text-align:center;padding:2px 6px;font-variant-numeric:tabular-nums;font-size:13px}
-.ma-v.b{font-weight:700}
-.ma-in{width:100%;min-width:92px;text-align:center;border:1px solid var(--line)!important;background:var(--inputbg)!important;border-radius:5px;padding:4px;font:inherit;margin-top:2px}
-.ma-tag{display:block;text-align:center;font-size:11px;color:var(--muted);margin-top:2px;white-space:normal}
-.ma-tbl tr.ma-sep td{border-top:2px solid var(--line)}
+.ma-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 8px}
+.ma-note{font-size:12px;color:var(--muted)}
+.ma-mini{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:-6px 0 10px}
+.ma-wrap{overflow:auto;max-height:70vh;background:var(--card);border:1px solid var(--line);border-radius:8px}
+table.ma-tbl{border-collapse:separate;border-spacing:0;width:auto;min-width:100%;font-variant-numeric:tabular-nums}
+.ma-tbl th,.ma-tbl td{white-space:nowrap;border-bottom:1px solid var(--line2)}
+.ma-tbl thead th{position:sticky;top:0;z-index:3;background:var(--pri);color:#fff;font-weight:600;font-size:12.5px;padding:9px 10px;text-align:center}
+.ma-tbl thead th.ma-lbl{right:0;z-index:5}
+.ma-tbl .ma-lbl{position:sticky;right:0;background:var(--card);text-align:right;padding:7px 12px;font-size:12.5px;border-left:1px solid var(--line);min-width:236px;z-index:2;color:var(--txt);font-weight:400}
+.ma-cell{text-align:center;padding:7px 10px;min-width:108px;font-size:12.5px;color:var(--txt)}
+.ma-cell.auto{color:var(--muted)}
+.ma-cell.exp{color:#d98a8a}
+.ma-cell.neg{color:var(--neg)}
+.ma-clk{cursor:pointer}
+.ma-clk:hover{background:var(--cell);box-shadow:inset 0 0 0 1px var(--line)}
+.ma-edit-in{width:100%;border:1px solid var(--pri2)!important;background:var(--inputbg)!important;border-radius:4px;padding:3px 4px;font:inherit;font-size:12.5px;text-align:center;color:var(--txt)}
+.ma-grp .ma-lbl,.ma-grp td{background:var(--line2);color:var(--muted);font-size:11px;font-weight:700;padding:5px 12px;text-align:right;letter-spacing:.4px}
+.ma-tot .ma-lbl,.ma-tot .ma-cell{background:var(--foot);font-weight:700;color:var(--txt)}
+.ma-tot .ma-cell{font-size:13px}
+.ma-notes{margin-top:10px;font-size:12px;color:var(--muted);line-height:1.9}
+.ma-notes b{color:var(--txt);font-weight:600}
 
 /* print / PDF export */
 @media print{html[data-theme="dark"]{--bg:#fff;--card:#fff;--txt:#000;--muted:#333;--pri:#1f4e79;--ok:#2e7d32;--bad:#c62828;--neg:#c62828;--pos:#2e7d32;--line:#999;--line2:#999;--cell:#f1f6fc;--inputbg:#fff;--foot:#e8f0fa;--accent:#1f4e79;--note-bg:#fff;--note-bd:#999;--warn-bg:#fff;--stk-bg:#fff;--taginv-bg:#fff;--taginv-tx:#000;--tagops-bg:#fff;--tagops-tx:#000;color-scheme:light}.imp{display:none}
@@ -687,7 +701,7 @@ function maGet(mk){
 function maSet(mk,f,v){
   const m=maGet(mk);
   if(m.closed){uiMsg('الشهر مقفول. افتحه الأول لو عايز تعدل.');render();return;}
-  m[f]=v;save();render(true);
+  m[f]=v;MA_EDIT.cell=null;save();render(true);
 }
 function maRange(mk){const y=+mk.slice(0,4),mo=+mk.slice(5,7);const last=new Date(y,mo,0).getDate();return {start:mk+'-01',end:mk+'-'+String(last).padStart(2,'0')};}
 function maLastStk(pred){
@@ -763,60 +777,72 @@ function maReopen(mk){
     m.closed=false;m.snap=null;save();render();
   });
 }
+let MA_EDIT={all:false,cell:null};
+function maEdit(mk,f){MA_EDIT.cell=mk+'|'+f;render(true);}
+function maBlur(){if(MA_EDIT.cell){MA_EDIT.cell=null;render(true);}}
+function maToggleEdit(){MA_EDIT.all=!MA_EDIT.all;MA_EDIT.cell=null;render();}
 function ma(R){
   const all=maCompute(R);
   const cols=all.slice().reverse();
-  const n=v=>v==null?'-':nf(v);
-  const p=v=>v==null?'-':nf(v*100,1)+'%';
-  const cell=(html,cls)=>`<td class="ma-val ${cls||''}">${html}</td>`;
-  const ed=(c,f,ph)=>c.closed?'':`<input class="ma-in" type="number" step="any" placeholder="${esc(ph||'')}" value="${c.raw[f]===''||c.raw[f]==null?'':esc(c.raw[f])}" onchange="maSet('${c.mk}','${f}',this.value)">`;
-  const row=(lbl,fn,opt)=>`<tr${opt&&opt.sep?' class="ma-sep"':''}><td class="ma-lbl">${lbl}</td>${cols.map(c=>fn(c)).join('')}</tr>`;
-  const tSales=all.reduce((a,c)=>a+(c.sales||0),0);
-  const tAct=all.reduce((a,c)=>a+(c.actual||0),0);
-  const tProf=all.reduce((a,c)=>a+(c.profit||0),0);
-  const tWaste=all.reduce((a,c)=>a+(c.waste||0),0);
-  const tTheo=all.reduce((a,c)=>a+(c.theo||0),0);
-  const tUnexp=all.reduce((a,c)=>a+(c.unexplained||0),0);
+  const money=v=>v==null?'–':nf(v);
+  const pctv=v=>v==null?'–':nf(v*100,1)+'%';
+  const plain=(disp,extra)=>`<td class="ma-cell ${extra||''}">${disp}</td>`;
+  const editable=(c,f,disp,extra)=>{
+    if(c.closed)return plain(disp,extra);
+    const k=c.mk+'|'+f;
+    if(MA_EDIT.all||MA_EDIT.cell===k){
+      const raw=c.raw[f];
+      return `<td class="ma-cell"><input class="ma-edit-in" type="number" step="any" value="${raw===''||raw==null?'':esc(raw)}" onchange="maSet('${c.mk}','${f}',this.value)" onblur="maBlur()"></td>`;
+    }
+    return `<td class="ma-cell ma-clk ${extra||''}" title="اضغط للتعديل" onclick="maEdit('${c.mk}','${f}')">${disp}</td>`;
+  };
+  const row=(lbl,fn,opt)=>{opt=opt||{};return `<tr class="${opt.tot?'ma-tot':''}"><td class="ma-lbl">${lbl}</td>${cols.map(fn).join('')}</tr>`;};
+  const grp=name=>`<tr class="ma-grp"><td class="ma-lbl">${name}</td><td colspan="${cols.length}"></td></tr>`;
+  const sum=k=>all.reduce((a,c)=>a+(c[k]||0),0);
+  const tSales=sum('sales'),tAct=sum('actual'),tTheo=sum('theo'),tProf=sum('profit'),tWaste=sum('waste'),tUnexp=sum('unexplained');
   const notes=[];
   all.forEach(c=>{
     if(!c.closed&&c.salesMan&&Math.abs(c.sales-c.itemSales)>0.5)
       notes.push('<b>'+maLabel(c.mk)+':</b> المبيعات اليدوية ('+nf(c.sales)+') مختلفة عن مجموع مبيعات الأصناف المسجلة ('+nf(c.itemSales)+') بفرق '+nf(c.sales-c.itemSales));
   });
   const missing=all.filter(c=>!c.closed&&c.actual==null).map(c=>c.label);
-  if(missing.length)notes.push('<b>ناقص تكلفة فعلية:</b> '+missing.map(esc).join('، ')+' — محتاج مخزون أول وآخر الشهر (جرد مؤرشف أو إدخال يدوي)، أو تدخل التكلفة الفعلية مباشرة.');
+  if(missing.length)notes.push('<b>ناقص تكلفة فعلية:</b> '+missing.map(esc).join('، ')+' — محتاج مخزون أول وآخر الشهر (جرد مؤرشف أو إدخال يدوي)، أو تدخل المستهلك الفعلي مباشرة.');
   const closedM=all.filter(c=>c.closed).map(c=>c.label);
   if(closedM.length)notes.push('<b>شهور مقفولة ومحفوظة بأرقامها:</b> '+closedM.map(esc).join('، '));
   if(all.some(c=>!c.wasteMan&&c.autoWaste>0))notes.push('الهالك متجمع من حقل الهالك في صفحة المخزون، وهو غير مؤرخ بالشهور، فنفس الرقم بيظهر في كل شهر — عدّله يدوي لو عندك تفصيل شهري.');
   const noData=!all.some(c=>c.sales>0)&&!all.some(c=>c.openInv!=null||c.closeInv!=null);
-  if(noData)notes.unshift('<b>لسه مفيش بيانات:</b> احفظ جرد في صفحة الجرد الفعلي، واكتب مبيعات كل شهر واستقطاعات التطبيقات فوق، والباقي بيتحسب لوحده.');
+  if(noData)notes.unshift('<b>لسه مفيش بيانات:</b> احفظ جرد في صفحة الجرد الفعلي، واكتب مبيعات كل شهر واستقطاعات التطبيقات، والباقي بيتحسب لوحده.');
   const hdr=cols.map(c=>`<th>${c.label} 2026</th>`).join('');
   return `<div class="cards">
   <div class="card">إجمالي المبيعات (5 شهور)<b>${nf(tSales)}</b></div>
   <div class="card">إجمالي المستهلك الفعلي<b>${nf(tAct)}</b></div>
   <div class="card">إجمالي المستهلك النظري<b>${nf(tTheo)}</b></div>
-  <div class="card">إجمالي الهالك المسجل<b>${nf(tWaste)}</b></div>
-  <div class="card">إجمالي العجز غير المفسر<b class="${cls(tUnexp)}">${nf(tUnexp)}</b></div>
   <div class="card">إجمالي الربح التشغيلي<b class="${cls(tProf)}">${nf(tProf)}</b></div></div>
-  <div class="wrap"><table class="ma-tbl" style="min-width:860px"><thead><tr><th class="ma-lbl">البند</th>${hdr}</tr></thead><tbody>
-  ${row('إجمالي المبيعات',c=>cell(n(c.sales)+(c.salesMan?'':'<span class="ma-tag">تلقائي من الأصناف</span>')+ed(c,'sales','يدوي')))}
-  ${row('استقطاعات التطبيقات',c=>cell(n(c.apps)+ed(c,'apps','يدوي')))}
-  ${row('المصروفات الأخرى',c=>cell(n(c.other)+(c.otherMan?'<span class="ma-tag">يدوي</span>':'<span class="ma-tag">تلقائي: ثوابت + رواتب</span>')+ed(c,'other','تلقائي '+nf(c.autoOther))))}
-  ${row('مخزون أول الشهر',c=>cell(n(c.openInv)+(c.openSrc?'<span class="ma-tag">'+esc(c.openSrc)+'</span>':'<span class="ma-tag">ناقص</span>')),{sep:true})}
-  ${row('مشتريات الشهر',c=>cell(n(c.purch)))}
-  ${row('مخزون آخر الشهر',c=>cell(n(c.closeInv)+(c.closeSrc?'<span class="ma-tag">'+esc(c.closeSrc)+'</span>':'<span class="ma-tag">ناقص</span>')+ed(c,'closeInv','يدوي')))}
-  ${row('المستهلك الفعلي (تكلفة البضاعة المباعة)',c=>cell(n(c.actual)+(c.actualMan?'<span class="ma-tag">يدوي</span>':'<span class="ma-tag">أول + مشتريات − آخر</span>')+ed(c,'actual','يدوي'),'b'),{sep:true})}
-  ${row('نسبة المستهلك الفعلي',c=>cell(p(c.pctActual)))}
-  ${row('نسبة التكلفة الفعلية',c=>cell(p(c.pctActual)))}
-  ${row('المستهلك النظري (من الريسبي)',c=>cell(n(c.theo)),{sep:true})}
-  ${row('نسبة المستهلك النظري',c=>cell(p(c.pctTheo)))}
-  ${row('الفرق (الفعلي − النظري)',c=>cell(`<span class="${cls(c.diff)}">${n(c.diff)}</span>`+(c.pctDiff!=null?'<span class="ma-tag">'+nf(c.pctDiff*100,1)+'% من المبيعات</span>':''),'b'),{sep:true})}
-  ${row('الهالك المسجل',c=>cell(n(c.waste)+(c.pctWaste!=null?'<span class="ma-tag">'+nf(c.pctWaste*100,1)+'% من المبيعات</span>':'')+(c.wasteMan?'<span class="ma-tag">يدوي</span>':'<span class="ma-tag">من حقل الهالك في المخزون</span>')+ed(c,'waste','يدوي')))}
-  ${row('العجز غير المفسر (الفعلي − النظري − الهالك)',c=>cell(`<span class="${cls(c.unexplained)}">${n(c.unexplained)}</span>`+(c.pctUnexp!=null?'<span class="ma-tag">'+nf(c.pctUnexp*100,1)+'% من المبيعات</span>':''),'b'))}
-  ${row('الربح التشغيلي',c=>cell(`<span class="${cls(c.profit)}">${n(c.profit)}</span>`,'b'),{sep:true})}
-  ${row('نسبة الربح',c=>cell(p(c.pctProfit),'b'))}
-  ${row('الحالة',c=>cell(c.closed?'<span class="tag inv">مقفول</span><button class="btn sec" style="padding:2px 8px;margin-top:4px" onclick="maReopen(\''+c.mk+'\')">فتح</button>':'<span class="tag ops">مفتوح</span><button class="btn" style="padding:2px 8px;margin-top:4px" onclick="maClose(\''+c.mk+'\')">إقفال</button>'),{sep:true})}
+  <div class="ma-mini"><span>الهالك المسجل: ${nf(tWaste)}</span><span>العجز غير المفسر: <span class="${cls(tUnexp)}">${nf(tUnexp)}</span></span></div>
+  <div class="ma-bar"><button class="btn sec" onclick="maToggleEdit()">✎ ${MA_EDIT.all?'إخفاء التعديل':'تعديل'}</button><span class="ma-note">اضغط على أي خانة تعدّلها، والقيم الباهتة أوتوماتيك من البيانات المسجلة.</span></div>
+  <div class="ma-wrap"><table class="ma-tbl"><thead><tr><th class="ma-lbl">البند</th>${hdr}</tr></thead><tbody>
+  ${grp('المبيعات')}
+  ${row('إجمالي المبيعات',c=>editable(c,'sales',money(c.sales),c.salesMan?'':'auto'))}
+  ${row('استقطاعات التطبيقات',c=>editable(c,'apps',money(c.apps),'exp'))}
+  ${row('المصروفات الأخرى',c=>editable(c,'other',money(c.other),'exp'+(c.otherMan?'':' auto')))}
+  ${grp('المخزون')}
+  ${row('مخزون أول الشهر',c=>plain(money(c.openInv)))}
+  ${row('مشتريات الشهر',c=>plain(money(c.purch)))}
+  ${row('مخزون آخر الشهر',c=>editable(c,'closeInv',money(c.closeInv),c.closeSrc==='يدوي'?'':'auto'))}
+  ${grp('التكلفة')}
+  ${row('المستهلك الفعلي (تكلفة البضاعة المباعة)',c=>editable(c,'actual',money(c.actual),c.actualMan?'':'auto'),{tot:true})}
+  ${row('نسبة المستهلك الفعلي من المبيعات',c=>plain(pctv(c.pctActual)))}
+  ${row('المستهلك النظري (من الريسبي)',c=>plain(money(c.theo)))}
+  ${row('نسبة المستهلك النظري من المبيعات',c=>plain(pctv(c.pctTheo)))}
+  ${row('الفرق (الفعلي − النظري)',c=>plain(`<span class="${cls(c.diff)}">${money(c.diff)}</span>`))}
+  ${row('الهالك المسجل',c=>editable(c,'waste',money(c.waste),c.wasteMan?'':'auto'))}
+  ${row('العجز غير المفسر (الفعلي − النظري − الهالك)',c=>plain(`<span class="neg">${money(c.unexplained)}</span>`),{tot:true})}
+  ${grp('الربح والنسب')}
+  ${row('الربح التشغيلي',c=>plain(`<span class="${cls(c.profit)}">${money(c.profit)}</span>`),{tot:true})}
+  ${row('نسبة الربح من المبيعات',c=>plain(pctv(c.pctProfit)))}
+  ${row('الحالة',c=>plain(c.closed?'<span class="tag inv">مقفول</span><button class="btn sec" style="padding:1px 8px;margin-right:8px;font-size:11px" onclick="maReopen(\''+c.mk+'\')">فتح</button>':'<span class="tag ops">مفتوح</span><button class="btn" style="padding:1px 8px;margin-right:8px;font-size:11px" onclick="maClose(\''+c.mk+'\')">إقفال</button>'))}
   </tbody></table></div>
-  ${notes.length?'<div class="note">'+notes.join('<br>')+'</div>':''}`;
+  ${notes.length?'<div class="ma-notes">'+notes.map(n=>'<div>'+n+'</div>').join('')+'</div>':''}`;
 }
 
 function stk(R){
@@ -891,7 +917,7 @@ boot();
 <script>
 /* build freshness check: reloads once when a newer build is published */
 (function(){
-  var BUILD='20261210-0902', lastAct=0, lastCheck=0, tries=0;
+  var BUILD='20261210-0906', lastAct=0, lastCheck=0, tries=0;
   function mark(){lastAct=Date.now();}
   document.addEventListener('input',mark,true);
   document.addEventListener('change',mark,true);
