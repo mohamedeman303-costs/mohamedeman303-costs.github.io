@@ -454,7 +454,6 @@ function vat(R){
    <label>الفترة: <input type="month" value="${esc(VAT_MONTH)}" onchange="vatSetMonth(this.value)"></label>
    <button class="btn ${VAT_MODE==='m'?'':'sec'}" onclick="vatSetMode('m')">شهري</button>
    <button class="btn ${VAT_MODE==='q'?'':'sec'}" onclick="vatSetMode('q')">ربع سنوي</button>
-   <span style="color:var(--muted);font-size:12px">المبالغ شاملة الضريبة · النسبة 15% · الحساب أوتوماتيك من المبيعات والمشتريات</span>
   </div>
   <div class="cards">
    <div class="card">${esc(periodLabel)} — المبيعات شاملة الضريبة<b>${nf(a.sales)}</b></div>
@@ -744,7 +743,7 @@ function stkDel(i){
 }
 function stkLogPanel(){
   const L=S.stkLog||[];
-  if(!L.length)return '<div class="note">لسه مفيش جردات محفوظة. دوس «حفظ الجرد في الأرشيف» بعد ما تدخل الكميات، والتحليل الشهري هيقرأ منها مخزون أول وآخر الشهر.</div>';
+  if(!L.length)return '<div class="note">لسه مفيش جردات محفوظة.</div>';
   const rows=L.map((e,j)=>`<tr><td class="c">${esc(e.date)}</td><td class="c">${nf(e.value)}</td><td class="c">${e.items||Object.keys(e.counts||{}).length}</td><td class="x"><button class="btn red" style="padding:2px 8px" onclick="stkDel(${j})">✕</button></td></tr>`).reverse().join('');
   return `<h3>الجردات السابقة</h3><div class="wrap"><table><thead><tr><th>تاريخ الجرد</th><th>قيمة الجرد (SAR)</th><th>عدد الأصناف</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
@@ -788,7 +787,7 @@ function invDel(i){
 }
 function invLogPanel(){
   const L=S.invLog||[];
-  if(!L.length)return '<div class="note">لسه مفيش لقطات مخزون محفوظة. دوس «حفظ مخزون آخر الشهر» في آخر كل شهر، والتحليل الشهري هيقرأ منها مخزون أول وآخر الشهر.</div>';
+  if(!L.length)return '<div class="note">لسه مفيش لقطات مخزون محفوظة.</div>';
   const rows=L.map((e,j)=>'<tr><td class="c">'+esc(e.date)+'</td><td class="c">'+nf(e.value)+'</td><td class="c">'+(e.items||Object.keys(e.counts||{}).length)+'</td><td class="c">'+(e.retro?'<span class="tag ops">بأثر رجعي</span>':'<span class="sub">في تاريخها</span>')+'</td><td class="x"><button class="btn red" style="padding:2px 8px" onclick="invDel('+j+')">✕</button></td></tr>').reverse().join('');
   return '<h3>لقطات المخزون السابقة</h3><div class="wrap"><table><thead><tr><th>تاريخ اللقطة</th><th>قيمة المخزون (SAR)</th><th>عدد المواد</th><th>النوع</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>';
 }
@@ -925,17 +924,17 @@ function ma(R){
       notes.push('<b>'+maLabel(c.mk)+':</b> المبيعات اليدوية ('+nf(c.sales)+') مختلفة عن مجموع مبيعات الأصناف المسجلة ('+nf(c.itemSales)+') بفرق '+nf(c.sales-c.itemSales));
   });
   const missing=all.filter(c=>!c.closed&&c.actual==null).map(c=>c.label);
-  if(missing.length)notes.push('<b>ناقص تكلفة فعلية:</b> '+missing.map(esc).join('، ')+' — محتاج مخزون أول وآخر الشهر (لقطة مخزون من صفحة المخزون أو إدخال يدوي)، أو تدخل المستهلك الفعلي مباشرة.');
+  if(missing.length)notes.push('<b>ناقص تكلفة فعلية:</b> '+missing.map(esc).join('، ')+'.');
   const closedM=all.filter(c=>c.closed).map(c=>c.label);
   if(closedM.length)notes.push('<b>شهور مقفولة ومحفوظة بأرقامها:</b> '+closedM.map(esc).join('، '));
   const noWaste=all.filter(c=>!c.closed&&c.waste==null).map(c=>c.label);
-  if(noWaste.length)notes.push('<b>الهالك غير مسجل</b> في: '+noWaste.map(esc).join('، ')+' — بيتسجل يدوي لكل شهر من خانته، ومش بيتوزع أوتوماتيك على الشهور.');
+  if(noWaste.length)notes.push('<b>الهالك غير مسجل</b> في: '+noWaste.map(esc).join('، ')+'.');
   const retroM=all.filter(c=>c.openRetro||c.closeRetro).map(c=>c.label);
   if(retroM.length)notes.push('<b>لقطة مخزون بأثر رجعي:</b> '+retroM.map(esc).join('، ')+' — اللقطة بتسجل أرصدة وأسعار يوم حفظها مش رصيد تاريخ الشهر، فتكلفة الشهر دي تقديرية.');
   const staleM=all.filter(c=>c.theoStale).map(c=>c.label);
   if(staleM.length)notes.push('<b>المستهلك النظري تقديري</b> في: '+staleM.map(esc).join('، ')+' — محسوب بأسعار الخامات الحالية، وآخر تغيير في أسعار الخامات كان '+esc(lastP||'—')+'.');
   const noData=!all.some(c=>c.sales>0)&&!all.some(c=>c.openInv!=null||c.closeInv!=null);
-  if(noData)notes.unshift('<b>لسه مفيش بيانات:</b> احفظ لقطة مخزون من صفحة المخزون (زرار «حفظ مخزون آخر الشهر»)، واكتب مبيعات كل شهر، والباقي بيتحسب لوحده.');
+  if(noData)notes.unshift('<b>لسه مفيش بيانات:</b> مفيش مبيعات ولا لقطات مخزون مسجلة.');
   const hdr=cols.map(c=>`<th>${c.label} 2026</th>`).join('');
   return `<div class="cards">
   <div class="card">إجمالي المبيعات (5 شهور)<b>${nf(tSales)}</b></div>
@@ -943,7 +942,7 @@ function ma(R){
   <div class="card">إجمالي المستهلك النظري<b>${nf(tTheo)}</b></div>
   <div class="card">إجمالي الربح التشغيلي<b class="${cls(tProf)}">${nf(tProf)}</b></div></div>
   <div class="ma-mini"><span>الهالك المسجل: ${anyWaste?nf(tWaste):'غير مسجل'}</span><span>العجز غير المفسر: ${anyUnexp?'<span class="'+cls(tUnexp)+'">'+nf(tUnexp)+'</span>':'غير مسجل'}</span></div>
-  <div class="ma-bar"><button class="btn sec" onclick="maToggleEdit()">✎ ${MA_EDIT.all?'إخفاء التعديل':'تعديل'}</button><span class="ma-note">اضغط على أي خانة تعدّلها، والقيم الباهتة أوتوماتيك من البيانات المسجلة.</span></div>
+  <div class="ma-bar"><button class="btn sec" onclick="maToggleEdit()">✎ ${MA_EDIT.all?'إخفاء التعديل':'تعديل'}</button></div>
   <div class="ma-wrap"><table class="ma-tbl"><thead><tr><th class="ma-lbl">البند</th>${hdr}</tr></thead><tbody>
   ${grp('المبيعات')}
   ${row('إجمالي المبيعات',c=>editable(c,'sales',money(c.sales),c.salesMan?'':'auto'))}
