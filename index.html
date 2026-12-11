@@ -5,12 +5,12 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Don System">
+<meta name="apple-mobile-web-app-title" content="WFB System">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Don System</title>
+<title>WFB System</title>
 <style>
 :root{--bg:#f4f6fa;--card:#fff;--txt:#1b2733;--muted:#55677c;--pri:#1f4e79;--pri2:#2e75b6;--ok:#2e7d32;--bad:#c62828;--neg:#c62828;--pos:#2e7d32;--line:#d9e1ec;--line2:#eef2f7;--cell:#f1f6fc;--inputbg:#fff;--foot:#e8f0fa;--accent:#1f4e79;--note-bg:#fff8e1;--note-bd:#f0d98a;--warn-bg:#fde8e8;--stk-bg:#fdf6ec;--taginv-bg:#e6f4ea;--taginv-tx:#2e7d32;--tagops-bg:#fff3e0;--tagops-tx:#b26a00}
 html[data-theme="dark"]{--bg:#0f1620;--card:#16202c;--txt:#e6edf5;--muted:#93a4b8;--pri:#173a58;--pri2:#2e75b6;--ok:#7ed492;--bad:#c62828;--neg:#ff8a80;--pos:#7ed492;--line:#2a3a4d;--line2:#1f2c3a;--cell:#1b2734;--inputbg:#0f1a24;--foot:#1d2b3a;--accent:#7fb8ec;--note-bg:#2a2413;--note-bd:#5c4a1a;--warn-bg:#3a1c1c;--stk-bg:#2a2118;--taginv-bg:#16301f;--taginv-tx:#8fdca2;--tagops-bg:#33260f;--tagops-tx:#f0bd6a;color-scheme:dark}
@@ -111,7 +111,7 @@ table.ma-tbl{border-collapse:separate;border-spacing:0;width:auto;min-width:100%
 #syncst{font-size:12px;color:#cfe3f5}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head><body>
-<header><h1><img src="icon-192.png" alt="" class="hlogo">Don System</h1>
+<header><h1><img src="icon-192.png" alt="" class="hlogo">WFB System</h1>
 <div class="hd-btns"><span id="syncst"></span>
 <button class="btn sec" onclick="printTab()">🖨 تصدير PDF</button>
 <button class="btn sec" onclick="exportJSON()">⬇ نسخة احتياطية</button>
@@ -122,7 +122,7 @@ table.ma-tbl{border-collapse:separate;border-spacing:0;width:auto;min-width:100%
 <input type="file" id="imp" accept=".json" hidden onchange="importJSON(this)"></div></header>
 <div id="phead" style="display:none"><h2 id="ptitle"></h2><p id="pdate" class="sub"></p></div>
 <div id="loginOv" style="display:none"><div class="box">
-<h2>Don System</h2>
+<h2>WFB System</h2>
 <input id="lemail" type="email" placeholder="اسم المستخدم (الإيميل)" autocomplete="username" dir="ltr">
 <input id="lpass" type="password" placeholder="كلمة السر" autocomplete="current-password" dir="ltr">
 <div class="err" id="lerr"></div>
@@ -657,7 +657,7 @@ function addSupRow(i){const n=supNamesList()[i];addRow('supRows',{date:today(),s
 function printSupp(i){
   const sec=document.getElementById('supsec'+i);if(!sec)return;
   sec.classList.add('keep');document.body.setAttribute('data-psupp','1');
-  document.getElementById('ptitle').textContent='Don System — كشف حساب مورد: '+supNamesList()[i];
+  document.getElementById('ptitle').textContent='WFB System — كشف حساب مورد: '+supNamesList()[i];
   document.getElementById('pdate').textContent='تاريخ التصدير: '+today();
   const done=()=>{sec.classList.remove('keep');document.body.removeAttribute('data-psupp');};
   window.addEventListener('afterprint',done,{once:true});
@@ -1035,7 +1035,7 @@ function tryPrint(){
 }
 function printTab(){
   const names={dash:'الملخص',sales:'المبيعات',purch:'المشتريات',inv:'المخزون',stk:'الجرد الفعلي',ma:'التحليل الشهري',recipe:'الريسيبي',menu:'المنيو',pay:'الرواتب',fix:'الثوابت',supp:'كشف حساب الموردين',vat:'الضريبة'};
-  document.getElementById('ptitle').textContent='Don System — '+(names[tab]||'');
+  document.getElementById('ptitle').textContent='WFB System — '+(names[tab]||'');
   document.getElementById('pdate').textContent='تاريخ التصدير: '+today();
   tryPrint();
 }
