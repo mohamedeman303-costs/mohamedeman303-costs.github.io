@@ -324,7 +324,7 @@ async function boot(){
   if(data&&data.session){user=data.session.user;await enterApp();}
   else{document.getElementById('loginOv').style.display='flex';}
 }
-const TABS=[['dash','📊 الملخص'],['sales','🧾 المبيعات'],['purch','🛒 المشتريات'],['vat','🏛️ الضريبة'],['inv','🏪 المخزون'],['stk','📋 الجرد الفعلي'],['ma','📈 التحليل الشهري'],['recipe','📖 الريسيبي'],['menu','🍽️ المنيو'],['pay','💵 الرواتب'],['fix','📌 الثوابت'],['supp','🤝 الموردين']];
+const TABS=[['dash','📊 الملخص'],['inv','🏪 المخزون'],['stk','📋 الجرد الفعلي'],['purch','🛒 المشتريات'],['sales','🧾 المبيعات'],['recipe','📖 الريسيبي'],['menu','🍽️ المنيو'],['supp','🤝 الموردين'],['pay','💵 الرواتب'],['fix','📌 الثوابت'],['vat','🏛️ الضريبة'],['ma','📈 التحليل الشهري']];
 const nf=(x,d=2)=>x==null||x===''?'':Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
 const cls=x=>x<0?'neg':'';
